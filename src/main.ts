@@ -1,34 +1,26 @@
-// Phase 1: one PowerShell terminal filling the window (throughput test).
+// Project Terminal front end entry.
 import "./styles/base.css";
-import { homeDir } from "@tauri-apps/api/path";
-import { createTerminalView } from "./term/terminal-view";
-import { spawnPty } from "./term/pty-client";
+import "./styles/compact.css";
+import { createApp } from "./app";
+import { installInput } from "./input/install";
+import { installPalette } from "./ui/palette";
+import { installLook } from "./look/theme";
+import { firstRun, installSettings } from "./ui/settings-screen";
+import { installSessionSaving, restoreLastSession } from "./session-sync";
 
-async function start() {
-  const host = document.createElement("div");
-  host.className = "term-host";
-  document.getElementById("app")!.appendChild(host);
-
-  const view = createTerminalView(host);
-  const { cols, rows } = view.fit();
-  const pty = await spawnPty({
-    id: "main",
-    launch: { program: "powershell.exe", args: ["-NoLogo"] },
-    cwd: await homeDir(),
-    cols,
-    rows,
-    onData: (b) => view.write(b),
-  });
-  view.onInput((s) => void pty.write(s));
-  pty.onExit((code) => view.write(new TextEncoder().encode(`\r\n[process exited with code ${code}]\r\n`)));
-
-  new ResizeObserver(() => {
-    const size = view.fit();
-    void pty.resize(size.cols, size.rows);
-  }).observe(host);
-  view.focus();
+async function boot() {
+  const app = await createApp(document.getElementById("app")!);
+  const look = installLook(app);
+  await look.refresh();
+  installPalette(app);
+  installSettings(app, look.refresh);
+  await installInput(app);
+  await firstRun(app, look.refresh);
+  await restoreLastSession(app);
+  installSessionSaving(app);
+  if (app.ws().tabs.length === 0) app.hooks.showStart?.();
 }
 
-start().catch((e) => {
-  document.body.textContent = `Couldn't start the terminal: ${e}`;
+boot().catch((e) => {
+  document.body.textContent = `Project Terminal couldn't start: ${e}`;
 });
