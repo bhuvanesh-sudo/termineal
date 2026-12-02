@@ -1,6 +1,6 @@
 # termineal
 
-A personal terminal for Windows, built around a projects folder. Pick a project and you're in a shell inside it: PowerShell by default, with Git Bash and Command Prompt a keystroke away. No more opening VS Code just to get a terminal in the right folder.
+A personal terminal for Windows, built around a projects folder. Pick a project and you're in a shell inside it: PowerShell by default, with Git Bash and Command Prompt a keystroke away. 
 
 Built with [Tauri 2](https://tauri.app), Rust and [xterm.js](https://xtermjs.org).
 
