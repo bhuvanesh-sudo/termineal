@@ -3,7 +3,7 @@ import type { App } from "../app";
 import type { Settings } from "../backend";
 import type { TerminalView } from "../term/terminal-view";
 import { extractAccent } from "./accent";
-import { ANSI_DARK, ANSI_LIGHT } from "./ansi";
+import { ANSI_DARK, ANSI_LIGHT, withAccentSlot } from "./ansi";
 import { blend, effectivePanelAlpha, ensureContrast, FG, hexToRgb, MIN_CONTRAST, onWallpaperInk, PANEL, pickTheme, type Theme, type WallpaperStats } from "./color";
 import { prepareWallpaper } from "./wallpaper";
 
@@ -41,7 +41,7 @@ export function applyLook(settings: Settings, stats: WallpaperStats, image: Imag
   // (glass over the wallpaper), so xterm's contrast adjustment and glyph
   // smoothing work against the real background.
   const behind = blend(PANEL[theme], stats.avg, alpha);
-  const xtheme = { ...(theme === "dark" ? ANSI_DARK : ANSI_LIGHT), cursor: accent, background: `${behind}00` };
+  const xtheme = withAccentSlot({ ...(theme === "dark" ? ANSI_DARK : ANSI_LIGHT), cursor: accent, background: `${behind}00` }, accent);
   for (const v of views) v.setTheme(xtheme, MIN_CONTRAST);
   return { theme, accent };
 }

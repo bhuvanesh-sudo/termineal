@@ -54,8 +54,9 @@ pub fn resolve_shell(kind: ShellKind, s: &Settings, scripts: &ShellScripts, has_
 }
 
 /// Environment variables every shell gets (ptx reads these too).
-pub fn shell_env(paths: &DataPaths, projects_root: Option<&Path>, ptx_dir: &Path, venv_auto: bool) -> Vec<(String, String)> {
+pub fn shell_env(paths: &DataPaths, projects_root: Option<&Path>, ptx_dir: &Path, venv_auto: bool, styled_prompt: bool) -> Vec<(String, String)> {
     let mut env = vec![
+        ("PT_PROMPT".to_string(), if styled_prompt { "1" } else { "0" }.to_string()),
         ("PT_DATA_DIR".to_string(), paths.root.display().to_string()),
         ("PT_SHELL_DIR".to_string(), paths.shell_dir().display().to_string()),
         ("PT_VENV_AUTO".to_string(), if venv_auto { "1" } else { "0" }.to_string()),
@@ -153,16 +154,18 @@ mod tests {
     fn shell_env_puts_ptx_first_on_path() {
         let paths = DataPaths { root: PathBuf::from("/data") };
         let ptx = PathBuf::from("/opt/pt");
-        let env = shell_env(&paths, Some(std::path::Path::new("/projects")), &ptx, true);
+        let env = shell_env(&paths, Some(std::path::Path::new("/projects")), &ptx, true, true);
         let get = |k: &str| env.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap();
         assert_eq!(get("PT_DATA_DIR"), "/data");
         assert_eq!(get("PT_PROJECTS_ROOT"), "/projects");
         assert_eq!(get("PT_SHELL_DIR"), paths.root.join("shell").display().to_string());
         assert_eq!(get("PT_VENV_AUTO"), "1");
+        assert_eq!(get("PT_PROMPT"), "1");
         let first = std::env::split_paths(&get("PATH")).next().unwrap();
         assert_eq!(first, ptx);
-        let off = shell_env(&paths, None, &ptx, false);
+        let off = shell_env(&paths, None, &ptx, false, false);
         assert!(off.iter().any(|(k, v)| k == "PT_VENV_AUTO" && v == "0"));
+        assert!(off.iter().any(|(k, v)| k == "PT_PROMPT" && v == "0"));
         assert!(!off.iter().any(|(k, _)| k == "PT_PROJECTS_ROOT"));
     }
 }

@@ -79,3 +79,14 @@ test("text drawn straight on the wallpaper contrasts with the wallpaper, not the
     expect(contrastRatio(onWallpaperInk(stats(bg)), bg)).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+test("colour 99 (used by the styled prompt) becomes the accent; 16-98 keep xterm's defaults", async () => {
+  const { withAccentSlot } = await import("./ansi");
+  const t = withAccentSlot(ANSI_DARK, "#ffb68a");
+  expect(t.extendedAnsi).toHaveLength(99 - 16 + 1);
+  expect(t.extendedAnsi![99 - 16]).toBe("#ffb68a");
+  expect(t.extendedAnsi![0]).toBe("#000000"); // 16
+  expect(t.extendedAnsi![21 - 16]).toBe("#0000ff"); // 21
+  expect(t.extendedAnsi![98 - 16]).toBe("#875fd7"); // 98
+  expect(t.red).toBe(ANSI_DARK.red);
+});

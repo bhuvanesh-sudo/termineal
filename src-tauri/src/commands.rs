@@ -36,7 +36,7 @@ pub fn pty_spawn(
         let settings = ctx.settings.lock().unwrap();
         let scripts = ctx.scripts.lock().unwrap();
         let launch = resolve_shell(shell, &settings, &scripts, ctx.has_pwsh).map_err(|e| e.to_string())?;
-        let env = shell_env(&ctx.paths, settings.projects_root.as_deref(), &ctx.ptx_dir, settings.venv_auto_activate);
+        let env = shell_env(&ctx.paths, settings.projects_root.as_deref(), &ctx.ptx_dir, settings.venv_auto_activate, settings.styled_prompt);
         (launch, env)
     };
     let exit_id = id.clone();

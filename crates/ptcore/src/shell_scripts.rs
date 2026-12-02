@@ -31,6 +31,18 @@ function global:__pt_activate_venv {
   if (-not $v) { Write-Error 'No .venv or venv folder here.'; return }
   . (Join-Path $v 'Scripts\Activate.ps1')
 }
+# The styled prompt draws its own "(venv)", so the venv's prompt change is off.
+if ($env:PT_PROMPT -eq '1') { $env:VIRTUAL_ENV_DISABLE_PROMPT = '1' }
+# "project/folder" inside the projects folder, ~\... under home, else the full path.
+function global:__pt_label {
+  $loc = $PWD.ProviderPath.TrimEnd('\')
+  $root = "$env:PT_PROJECTS_ROOT".TrimEnd('\')
+  if ($root -and $loc.StartsWith("$root\", [StringComparison]::OrdinalIgnoreCase)) { return $loc.Substring($root.Length + 1).Replace('\', '/') }
+  if ($root -and $loc -ieq $root) { return (Split-Path -Leaf $root) }
+  $h = "$HOME".TrimEnd('\')
+  if ($h -and $loc.StartsWith($h, [StringComparison]::OrdinalIgnoreCase)) { return '~' + $loc.Substring($h.Length).Replace('\', '/') }
+  return $loc
+}
 $global:__pt_orig_prompt = $function:prompt
 function global:prompt {
   $loc = $PWD.ProviderPath
@@ -38,7 +50,13 @@ function global:prompt {
     $v = __pt_find_venv
     if ($v -and $env:VIRTUAL_ENV -ne $v) { . (Join-Path $v 'Scripts\Activate.ps1') }
   }
-  $osc = "$([char]27)]9;9;`"$loc`"$([char]7)"
+  $e = [char]27
+  $osc = "$e]9;9;`"$loc`"$([char]7)"
+  if ($env:PT_PROMPT -eq '1') {
+    # Colour 99 is set to the app's accent colour by the terminal.
+    $venv = if ($env:VIRTUAL_ENV) { "$e[32m($(Split-Path -Leaf $env:VIRTUAL_ENV))$e[0m " } else { '' }
+    return $osc + $venv + "$e[38;5;99m$([char]0x276F) $(__pt_label)$e[0m "
+  }
   return $osc + (& $global:__pt_orig_prompt)
 }
 "#;
@@ -59,6 +77,17 @@ __pt_activate_venv() {
   a=$(__pt_find_venv_activate) || { echo "No .venv or venv folder here." >&2; return 1; }
   . "$a" && __PT_ACTIVE_VENV=$a
 }
+[ "$PT_PROMPT" = 1 ] && export VIRTUAL_ENV_DISABLE_PROMPT=1
+# "project/folder" inside the projects folder, ~/... under home, else the path.
+__pt_label() {
+  local root
+  root=$(cygpath -u "$PT_PROJECTS_ROOT" 2>/dev/null || printf '%s' "$PT_PROJECTS_ROOT")
+  root=${root%/}
+  if [ -n "$root" ] && [ "${PWD#"$root"/}" != "$PWD" ]; then printf '%s\n' "${PWD#"$root"/}"
+  elif [ -n "$root" ] && [ "$PWD" = "$root" ]; then printf '%s\n' "${root##*/}"
+  elif [ -n "$HOME" ] && [ "${PWD#"$HOME"}" != "$PWD" ]; then printf '~%s\n' "${PWD#"$HOME"}"
+  else printf '%s\n' "$PWD"; fi
+}
 __pt_prompt() {
   local s=$?
   printf '\033]9;9;"%s"\007' "$(cygpath -w "$PWD" 2>/dev/null || echo "$PWD")"
@@ -67,6 +96,12 @@ __pt_prompt() {
     if a=$(__pt_find_venv_activate) && { [ "$__PT_ACTIVE_VENV" != "$a" ] || [ -z "$VIRTUAL_ENV" ]; }; then
       . "$a" && __PT_ACTIVE_VENV=$a
     fi
+  fi
+  if [ "$PT_PROMPT" = 1 ]; then
+    __PT_LABEL=$(__pt_label)
+    __PT_VENV=${VIRTUAL_ENV:+(${VIRTUAL_ENV##*/}) }
+    # Colour 99 is set to the app's accent colour by the terminal.
+    PS1='\[\e[32m\]${__PT_VENV}\[\e[38;5;99m\]❯ ${__PT_LABEL}\[\e[0m\] '
   fi
   return $s
 }
@@ -85,6 +120,7 @@ fn init_cmd() -> String {
     format!(
         "@echo off\r\nrem {HEADER}\r\n\
 doskey /macrofile=\"%~dp0macros.doskey\"\r\n\
+if \"%PT_PROMPT%\"==\"1\" prompt $E[38;5;99m$P$G$E[0m$S\r\n\
 if not \"%PT_VENV_AUTO%\"==\"1\" goto :pt_done\r\n\
 if exist \".venv\\Scripts\\activate.bat\" (call \".venv\\Scripts\\activate.bat\" & goto :pt_done)\r\n\
 if exist \"venv\\Scripts\\activate.bat\" call \"venv\\Scripts\\activate.bat\"\r\n\
@@ -135,5 +171,42 @@ mod tests {
         assert!(fs::read(&sc.ps1).unwrap().starts_with(&[0xEF, 0xBB, 0xBF]), "init.ps1 needs a UTF-8 BOM for Windows PowerShell 5.1");
         assert!(fs::read_to_string(dir.join("macros.doskey")).unwrap().contains("save=ptx exec save $*"));
         assert!(fs::read_to_string(dir.join("activate-venv.cmd")).unwrap().contains("No .venv or venv folder here."));
+    }
+
+    #[test]
+    fn styled_prompt_is_in_every_shell_and_switchable() {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("ptcore-prompt-{n}")).join("shell");
+        let sc = write_shell_scripts(&dir, &default_shortcuts()).unwrap();
+        let ps = fs::read_to_string(&sc.ps1).unwrap();
+        assert!(ps.contains("$env:PT_PROMPT -eq '1'") && ps.contains("0x276F") && ps.contains("38;5;99m"), "{ps}");
+        assert!(ps.contains("VIRTUAL_ENV_DISABLE_PROMPT"));
+        let sh = fs::read_to_string(&sc.sh).unwrap();
+        assert!(sh.contains("\\[\\e[38;5;99m\\]") && sh.contains("${__PT_LABEL}") && sh.contains("VIRTUAL_ENV_DISABLE_PROMPT"), "{sh}");
+        let cmd = fs::read_to_string(&sc.cmd).unwrap();
+        assert!(cmd.contains("if \"%PT_PROMPT%\"==\"1\" prompt $E[38;5;99m$P$G$E[0m$S"), "{cmd}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bash_prompt_label_is_project_relative() {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let base = std::env::temp_dir().join(format!("ptcore-label-{n}"));
+        let sub = base.join("Projects").join("leg-rag").join("backend");
+        fs::create_dir_all(&sub).unwrap();
+        let sc = write_shell_scripts(&base.join("shell"), &default_shortcuts()).unwrap();
+        let run = |cwd: &std::path::Path| {
+            let out = std::process::Command::new("bash")
+                .arg("-c")
+                .arg(format!("source '{}' >/dev/null 2>&1; cd '{}' && __pt_label", sc.sh.display(), cwd.display()))
+                .env("PT_PROJECTS_ROOT", base.join("Projects"))
+                .env("HOME", &base)
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        assert_eq!(run(&sub), "leg-rag/backend");
+        assert_eq!(run(&base.join("Projects")), "Projects");
+        assert_eq!(run(&base.join("shell")), "~/shell");
     }
 }

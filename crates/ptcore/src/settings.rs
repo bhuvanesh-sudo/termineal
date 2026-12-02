@@ -31,6 +31,18 @@ pub enum InputMode {
     Keys,
 }
 
+/// Space between terminal lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LineSpacing {
+    Compact,
+    #[default]
+    Normal,
+    Relaxed,
+}
+
+pub const DEFAULT_TERMINAL_FONT: &str = "JetBrains Mono";
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
@@ -49,6 +61,13 @@ pub struct Settings {
     pub venv_auto_activate: bool,
     pub input_mode: InputMode,
     pub first_run_done: bool,
+    /// Any font installed on the PC; JetBrains Mono is built in.
+    pub terminal_font: String,
+    /// 10–20 px; small windows use one size smaller.
+    pub font_size: u8,
+    pub line_spacing: LineSpacing,
+    /// The accent-coloured `❯ project/folder` prompt in every shell.
+    pub styled_prompt: bool,
 }
 
 impl Default for Settings {
@@ -69,6 +88,10 @@ impl Default for Settings {
             venv_auto_activate: true,
             input_mode: InputMode::Mouse,
             first_run_done: false,
+            terminal_font: DEFAULT_TERMINAL_FONT.into(),
+            font_size: 13,
+            line_spacing: LineSpacing::Normal,
+            styled_prompt: true,
         }
     }
 }
@@ -77,6 +100,9 @@ impl Settings {
     fn normalized(mut self) -> Settings {
         self.wallpaper_blur = self.wallpaper_blur.min(100);
         self.panel_opacity = if self.panel_opacity.is_finite() { self.panel_opacity.clamp(0.0, 1.0) } else { 0.45 };
+        self.font_size = self.font_size.clamp(10, 20);
+        let font = self.terminal_font.trim();
+        self.terminal_font = if font.is_empty() { DEFAULT_TERMINAL_FONT.into() } else { font.to_string() };
         self
     }
 }
@@ -185,6 +211,25 @@ mod tests {
         let w = s.warning.expect("a warning naming the bad fields");
         assert!(w.contains("defaultShell") && w.contains("panelOpacity"), "{w}");
         assert!(!w.contains("projectsRoot"), "{w}");
+    }
+
+    #[test]
+    fn font_and_prompt_settings_have_defaults_and_limits() {
+        let d = Settings::default();
+        assert_eq!(d.terminal_font, "JetBrains Mono");
+        assert_eq!(d.font_size, 13);
+        assert_eq!(d.line_spacing, LineSpacing::Normal);
+        assert!(d.styled_prompt);
+        let p = tmp().join("settings.json");
+        fs::write(&p, r#"{"fontSize":40,"terminalFont":"   ","lineSpacing":"relaxed"}"#).unwrap();
+        let s = load_settings(&p).value;
+        assert_eq!(s.font_size, 20);
+        assert_eq!(s.terminal_font, "JetBrains Mono");
+        assert_eq!(s.line_spacing, LineSpacing::Relaxed);
+        fs::write(&p, r#"{"fontSize":4,"terminalFont":"Cascadia Code"}"#).unwrap();
+        let s = load_settings(&p).value;
+        assert_eq!(s.font_size, 10);
+        assert_eq!(s.terminal_font, "Cascadia Code");
     }
 
     #[test]

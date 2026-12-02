@@ -49,3 +49,22 @@ export const ANSI_LIGHT: ITheme = {
   brightCyan: "#0d6470",
   brightWhite: "#2b282e",
 };
+
+/** The styled prompt prints in 256-colour 99; the terminal maps that slot to the accent. */
+export const ACCENT_SLOT = 99;
+
+/** xterm's standard colour for 256-colour index 16–231 (the 6×6×6 cube). */
+function cubeColor(i: number): string {
+  const steps = [0, 95, 135, 175, 215, 255];
+  const n = i - 16;
+  const hex = (v: number) => v.toString(16).padStart(2, "0");
+  return `#${hex(steps[Math.floor(n / 36)])}${hex(steps[Math.floor(n / 6) % 6])}${hex(steps[n % 6])}`;
+}
+
+/** Adds colours 16–99 to a theme, with 99 set to the accent and the rest left at xterm's defaults. */
+export function withAccentSlot<T extends object>(theme: T, accent: string): T & { extendedAnsi: string[] } {
+  const extendedAnsi: string[] = [];
+  for (let i = 16; i < ACCENT_SLOT; i++) extendedAnsi.push(cubeColor(i));
+  extendedAnsi.push(accent);
+  return { ...theme, extendedAnsi };
+}
