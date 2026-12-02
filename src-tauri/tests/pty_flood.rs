@@ -11,7 +11,11 @@ fn launch(program: &str, args: &[&str]) -> ShellLaunch {
 }
 
 /// Collects events until Exit (or timeout). Returns (text, data event count, exit code).
-fn collect(rx: &mpsc::Receiver<PtyEvent>, timeout: Duration, until: impl Fn(&str) -> bool) -> (String, usize, Option<i32>) {
+///
+/// Like a real terminal, it answers the cursor-position request (`ESC[6n`)
+/// that Windows ConPTY sends at startup; ConPTY holds back all output until
+/// that request is answered.
+fn collect(mgr: &PtyManager, id: &str, rx: &mpsc::Receiver<PtyEvent>, timeout: Duration, until: impl Fn(&str) -> bool) -> (String, usize, Option<i32>) {
     let end = Instant::now() + timeout;
     let mut bytes = Vec::new();
     let mut n = 0;
@@ -23,6 +27,9 @@ fn collect(rx: &mpsc::Receiver<PtyEvent>, timeout: Duration, until: impl Fn(&str
         match rx.recv_timeout(left) {
             Ok(PtyEvent::Data(d)) => {
                 n += 1;
+                if d.windows(4).any(|w| w == b"\x1b[6n") {
+                    let _ = mgr.write(id, b"\x1b[1;1R");
+                }
                 bytes.extend(d);
                 if until(&String::from_utf8_lossy(&bytes)) {
                     return (String::from_utf8_lossy(&bytes).into_owned(), n, None);
@@ -52,7 +59,7 @@ mod windows {
     fn flood_is_batched_and_complete() {
         let mgr = PtyManager::new();
         let rx = spawn(&mgr, "t", launch("cmd.exe", &["/c", "for /L %i in (1,1,20000) do @echo line %i"]));
-        let (text, data_events, code) = collect(&rx, Duration::from_secs(60), |_| false);
+        let (text, data_events, code) = collect(&mgr, "t", &rx, Duration::from_secs(60), |_| false);
         assert!(code.is_some(), "no exit event");
         assert!(text.contains("line 20000"));
         assert!(data_events < 2000, "output was not batched: {data_events} events");
@@ -63,7 +70,7 @@ mod windows {
         let mgr = PtyManager::new();
         let rx = spawn(&mgr, "t", launch("cmd.exe", &["/q", "/k"]));
         mgr.write("t", b"echo hello-pt\r\n").unwrap();
-        let (text, _, _) = collect(&rx, Duration::from_secs(10), |t| t.contains("hello-pt\r\n"));
+        let (text, _, _) = collect(&mgr, "t", &rx, Duration::from_secs(10), |t| t.contains("hello-pt\r\n"));
         assert!(text.contains("hello-pt"));
         mgr.kill("t").unwrap();
     }
@@ -74,7 +81,7 @@ mod windows {
         let rx = spawn(&mgr, "t", launch("cmd.exe", &["/c", "for /L %i in (1,0,2) do @echo x"]));
         std::thread::sleep(Duration::from_millis(300));
         mgr.kill("t").unwrap();
-        let (_, _, code) = collect(&rx, Duration::from_secs(5), |_| false);
+        let (_, _, code) = collect(&mgr, "t", &rx, Duration::from_secs(5), |_| false);
         assert!(code.is_some(), "no exit event after kill");
         assert_eq!(mgr.kill("t").unwrap_err(), "no such terminal: t");
     }
@@ -88,7 +95,7 @@ mod unix {
     fn flood_is_batched_and_complete() {
         let mgr = PtyManager::new();
         let rx = spawn(&mgr, "t", launch("sh", &["-c", "i=1; while [ $i -le 20000 ]; do echo line $i; i=$((i+1)); done"]));
-        let (text, data_events, code) = collect(&rx, Duration::from_secs(60), |_| false);
+        let (text, data_events, code) = collect(&mgr, "t", &rx, Duration::from_secs(60), |_| false);
         assert_eq!(code, Some(0));
         assert!(text.contains("line 20000"));
         assert!(data_events < 2000, "output was not batched: {data_events} events");
@@ -99,7 +106,7 @@ mod unix {
         let mgr = PtyManager::new();
         let rx = spawn(&mgr, "t", launch("sh", &[]));
         mgr.write("t", b"echo hello-$((40+2))\n").unwrap();
-        let (text, _, _) = collect(&rx, Duration::from_secs(10), |t| t.contains("hello-42"));
+        let (text, _, _) = collect(&mgr, "t", &rx, Duration::from_secs(10), |t| t.contains("hello-42"));
         assert!(text.contains("hello-42"));
         mgr.kill("t").unwrap();
     }
@@ -110,7 +117,7 @@ mod unix {
         let rx = spawn(&mgr, "t", launch("sh", &["-c", "while true; do echo x; done"]));
         std::thread::sleep(Duration::from_millis(300));
         mgr.kill("t").unwrap();
-        let (_, _, code) = collect(&rx, Duration::from_secs(5), |_| false);
+        let (_, _, code) = collect(&mgr, "t", &rx, Duration::from_secs(5), |_| false);
         assert!(code.is_some(), "no exit event after kill");
         assert_eq!(mgr.kill("t").unwrap_err(), "no such terminal: t");
     }
