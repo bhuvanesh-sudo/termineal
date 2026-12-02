@@ -157,7 +157,7 @@ mod tests {
         let get = |k: &str| env.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone()).unwrap();
         assert_eq!(get("PT_DATA_DIR"), "/data");
         assert_eq!(get("PT_PROJECTS_ROOT"), "/projects");
-        assert_eq!(get("PT_SHELL_DIR"), PathBuf::from("/data/shell").display().to_string());
+        assert_eq!(get("PT_SHELL_DIR"), paths.root.join("shell").display().to_string());
         assert_eq!(get("PT_VENV_AUTO"), "1");
         let first = std::env::split_paths(&get("PATH")).next().unwrap();
         assert_eq!(first, ptx);
