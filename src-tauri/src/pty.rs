@@ -28,7 +28,10 @@ pub type Sink = Box<dyn Fn(PtyEvent) + Send + Sync>;
 
 struct Session {
     master: Box<dyn MasterPty + Send>,
-    writer: Box<dyn Write + Send>,
+    /// Input goes to a per-session writer thread, so a terminal that stops
+    /// reading its input can't block the caller (the UI) or other terminals,
+    /// and keystrokes stay in order.
+    input: mpsc::Sender<Vec<u8>>,
     killer: Box<dyn ChildKiller + Send + Sync>,
 }
 
@@ -86,13 +89,23 @@ impl PtyManager {
         drop(pair.slave);
 
         let mut reader = pair.master.try_clone_reader().map_err(|e| e.to_string())?;
-        let writer = pair.master.take_writer().map_err(|e| e.to_string())?;
+        let mut writer = pair.master.take_writer().map_err(|e| e.to_string())?;
         let killer = child.clone_killer();
+
+        let (input, input_rx) = mpsc::channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            // Ends when the session is dropped (sender gone) or the PTY closes.
+            for data in input_rx {
+                if writer.write_all(&data).and_then(|_| writer.flush()).is_err() {
+                    break;
+                }
+            }
+        });
 
         self.sessions
             .lock()
             .unwrap()
-            .insert(id.to_string(), Session { master: pair.master, writer, killer });
+            .insert(id.to_string(), Session { master: pair.master, input, killer });
 
         let (tx, rx) = mpsc::channel::<Msg>();
 
@@ -169,11 +182,11 @@ impl PtyManager {
         Ok(())
     }
 
+    /// Queues input for the terminal; never blocks.
     pub fn write(&self, id: &str, data: &[u8]) -> Result<(), String> {
-        let mut map = self.sessions.lock().unwrap();
-        let s = map.get_mut(id).ok_or_else(|| no_such(id))?;
-        s.writer.write_all(data).map_err(|e| e.to_string())?;
-        s.writer.flush().map_err(|e| e.to_string())
+        let map = self.sessions.lock().unwrap();
+        let s = map.get(id).ok_or_else(|| no_such(id))?;
+        s.input.send(data.to_vec()).map_err(|_| format!("terminal {id} has closed"))
     }
 
     pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), String> {

@@ -1,7 +1,7 @@
 //! PTY integration tests. The Windows versions are the plan's; the Unix twins
 //! exercise the same code paths so they can run in CI-like Linux checks.
 
-use project_terminal_lib::pty::{PtyEvent, PtyManager};
+use termineal_lib::pty::{PtyEvent, PtyManager};
 use ptcore::shells::ShellLaunch;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -120,6 +120,29 @@ mod unix {
         let (_, _, code) = collect(&mgr, "t", &rx, Duration::from_secs(5), |_| false);
         assert!(code.is_some(), "no exit event after kill");
         assert_eq!(mgr.kill("t").unwrap_err(), "no such terminal: t");
+    }
+
+    #[test]
+    fn a_stalled_terminal_never_blocks_writes_or_other_terminals() {
+        let mgr = PtyManager::new();
+        // `a` never reads its input, so its PTY input buffer fills up.
+        let _rx_a = spawn(&mgr, "a", launch("sh", &["-c", "stty raw -echo; sleep 30"]));
+        std::thread::sleep(Duration::from_millis(300));
+        let rx_b = spawn(&mgr, "b", launch("sh", &[]));
+        let (done_tx, done_rx) = mpsc::channel();
+        let m = mgr.clone();
+        std::thread::spawn(move || {
+            let big = vec![b'x'; 4 * 1024 * 1024];
+            let _ = m.write("a", &big);
+            let _ = m.write("b", b"echo still-$((6*7))\n");
+            let _ = m.resize("b", 100, 40);
+            done_tx.send(()).unwrap();
+        });
+        assert!(done_rx.recv_timeout(Duration::from_secs(3)).is_ok(), "writes blocked behind a stalled terminal");
+        let (text, _, _) = collect(&mgr, "b", &rx_b, Duration::from_secs(10), |t| t.contains("still-42"));
+        assert!(text.contains("still-42"));
+        mgr.kill("a").unwrap();
+        mgr.kill("b").unwrap();
     }
 
     #[test]
