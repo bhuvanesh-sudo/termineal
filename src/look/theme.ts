@@ -36,12 +36,27 @@ export function applyLook(settings: Settings, stats: WallpaperStats, image: Imag
   root.setProperty("--card-bg", `rgba(${pr}, ${pg}, ${pb}, 0.92)`);
   root.setProperty("--line", `rgba(${fr}, ${fg}, ${fb}, 0.12)`);
   root.setProperty("--hover", `rgba(${fr}, ${fg}, ${fb}, 0.08)`);
+  // One scrollbar look everywhere: the terminal's own and every list/panel.
+  const thumb = { rest: `rgba(${fr}, ${fg}, ${fb}, 0.22)`, hover: `rgba(${fr}, ${fg}, ${fb}, 0.38)`, active: `rgba(${fr}, ${fg}, ${fb}, 0.5)` };
+  root.setProperty("--scroll-thumb", thumb.rest);
+  root.setProperty("--scroll-thumb-hover", thumb.hover);
+  root.setProperty("--scroll-thumb-active", thumb.active);
   document.body.dataset.theme = theme;
   // Fully transparent, but carrying the colour the text really sits on
   // (glass over the wallpaper), so xterm's contrast adjustment and glyph
   // smoothing work against the real background.
   const behind = blend(PANEL[theme], stats.avg, alpha);
-  const xtheme = withAccentSlot({ ...(theme === "dark" ? ANSI_DARK : ANSI_LIGHT), cursor: accent, background: `${behind}00` }, accent);
+  const xtheme = withAccentSlot(
+    {
+      ...(theme === "dark" ? ANSI_DARK : ANSI_LIGHT),
+      cursor: accent,
+      background: `${behind}00`,
+      scrollbarSliderBackground: thumb.rest,
+      scrollbarSliderHoverBackground: thumb.hover,
+      scrollbarSliderActiveBackground: thumb.active,
+    },
+    accent,
+  );
   for (const v of views) v.setTheme(xtheme, MIN_CONTRAST);
   return { theme, accent };
 }

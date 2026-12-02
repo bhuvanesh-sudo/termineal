@@ -724,3 +724,31 @@ body.start-open .bottom-bar {
   border: 0;
   background: transparent;
 }
+
+/* ---------- scrollbars ----------
+   Slim, rounded and see-through like the terminal's own. Colours come from
+   the look module (--scroll-thumb*), which also styles xterm's scrollbar.
+   scrollbar-width/scrollbar-color are deliberately not set: in Chromium
+   (WebView2) they would switch these custom scrollbars off. */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: var(--scroll-thumb, rgba(241, 236, 230, 0.22)) padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover, rgba(241, 236, 230, 0.38)) padding-box;
+}
+*::-webkit-scrollbar-thumb:active {
+  background: var(--scroll-thumb-active, rgba(241, 236, 230, 0.5)) padding-box;
+}
+*::-webkit-scrollbar-button {
+  display: none;
+}
