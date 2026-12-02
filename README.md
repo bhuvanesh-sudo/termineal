@@ -17,6 +17,8 @@ Built with [Tauri 2](https://tauri.app), Rust and [xterm.js](https://xtermjs.org
 - **Shortcut commands** for the long ones: `venv`, `save "msg"`, `newrepo`, `killport 3000` and more. They work the same in all three shells.
 - **Venvs activate themselves** when you open a Python project or `cd` into a folder that has one.
 - **Your own look.** Your wallpaper, blur from 0 to 100%, glass transparency, light or dark picked from the wallpaper's brightness, and an accent colour taken from the picture. Text never drops below 4.5:1 contrast, whatever the wallpaper.
+- **A prompt that says where you are.** `❯ leg-rag/backend` in your accent colour, the same in PowerShell, Git Bash and CMD (switch it off to keep each shell's own prompt).
+- **Your font.** JetBrains Mono built in, Cascadia Code, Cascadia Mono, Consolas, or any font you have installed, at the size and line spacing you like.
 - **A colour per project**, chosen by you, shown on the start screen and on its tabs.
 - **Picks up where you left off.** Tabs, splits, folders and shells come back after a restart (nothing is re-run).
 
@@ -26,10 +28,10 @@ Built with [Tauri 2](https://tauri.app), Rust and [xterm.js](https://xtermjs.org
 |---|---|
 | ![Start screen listing projects with coloured dots, last opened first](screenshots/start-screen.png) | ![Ctrl+P search over the terminal, filtering projects and shortcuts](screenshots/palette.png) |
 | **Start screen.** Your projects, last opened first. `1`–`9` jumps in, `Tab` picks a shell, `Alt+V` opens VS Code. | **Ctrl+P.** One search for projects, new shells, shortcut commands and settings. |
-| ![Mouse mode with the + menu open: PowerShell, Git Bash, Command Prompt, Split this one](screenshots/mouse-mode.png) | ![The same split over a dark wallpaper, with light glass and dark text](screenshots/light-glass.png) |
-| **Mouse mode.** Real buttons, and a + menu for new shells. | **The theme follows the wallpaper.** A dark picture gets light glass; a bright one gets dark glass. |
-| ![A small 720×450 window with a compact bottom bar](screenshots/small-window.png) | ![Settings panel: wallpaper, transparency, blur, theme and shell options](screenshots/settings.png) |
-| **Made for small windows.** The bar shrinks, labels shorten, extra tabs fold into a `+N` pill. | **Settings** apply live: wallpaper, transparency, blur, theme, shells, projects folder, session restore. |
+| ![Mouse mode with the + menu open: shells, Split this one, and shortcut commands](screenshots/mouse-mode.png) | ![The same split over a dark wallpaper, with light glass and dark text](screenshots/light-glass.png) |
+| **Mouse mode.** Real buttons, and a + menu for new shells and your shortcut commands. | **The theme follows the wallpaper.** A dark picture gets light glass; a bright one gets dark glass. |
+| ![A small 720×450 window with a compact bottom bar](screenshots/small-window.png) | ![Settings panel: wallpaper, transparency, blur, accent and font options](screenshots/settings.png) |
+| **Made for small windows.** The bar shrinks, labels shorten, extra tabs fold into a `+N` pill. | **Settings** apply live: wallpaper, transparency, blur, theme, font, prompt, shells, projects folder, session restore. |
 
 ## Keys
 
@@ -55,7 +57,7 @@ Every key goes to termineal first; anything that isn't an app shortcut goes to t
 
 ## Shortcut commands
 
-Type them in any of the three shells, or pick them from `Ctrl+P`.
+Type them in any of the three shells, or pick them from `Ctrl+P` or the mouse-mode **+** menu.
 
 | Command | Does |
 |---|---|
