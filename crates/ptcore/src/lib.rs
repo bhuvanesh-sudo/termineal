@@ -1,4 +1,4 @@
-//! Shared logic for Project Terminal: settings, projects, shells, shortcuts.
+//! Shared logic for termineal: settings, projects, shells, shortcuts.
 pub mod jsonfile;
 pub mod paths;
 pub mod projects;
