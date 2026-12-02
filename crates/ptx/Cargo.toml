@@ -5,3 +5,5 @@ edition = "2021"
 
 [dependencies]
 ptcore = { path = "../ptcore" }
+serde_json = { workspace = true }
+crossterm = "0.29"
