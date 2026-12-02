@@ -1,0 +1,31 @@
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: Inter, system-ui, sans-serif;
+  color: #f1ece6;
+  background:
+    radial-gradient(ellipse at 80% 10%, #8a4a2f 0%, transparent 50%),
+    radial-gradient(ellipse at 10% 70%, #40305f 0%, transparent 55%),
+    linear-gradient(170deg, #181214 0%, #1c1622 60%, #0e0c12 100%);
+}
+
+.term-host {
+  position: absolute;
+  inset: 0;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  background: rgba(14, 11, 16, 0.45);
+}
