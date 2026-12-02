@@ -22,7 +22,7 @@ use std::process::ExitCode;
 fn data_paths() -> Result<DataPaths, String> {
     match std::env::var_os("PT_DATA_DIR") {
         Some(d) if !d.is_empty() => Ok(DataPaths { root: PathBuf::from(d) }),
-        _ => Err("ptx is meant to run inside Project Terminal (PT_DATA_DIR isn't set).".into()),
+        _ => Err("ptx is meant to run inside termineal (PT_DATA_DIR isn't set).".into()),
     }
 }
 
@@ -136,7 +136,7 @@ fn run(args: &[String]) -> Result<ExitCode, String> {
             }
         }
         "" | "help" | "--help" => {
-            println!("ptx: helper for Project Terminal shortcuts. Edit shortcuts in shortcuts.json.");
+            println!("ptx: helper for termineal shortcuts. Edit shortcuts in shortcuts.json.");
             Ok(ExitCode::SUCCESS)
         }
         other => Err(format!("Unknown ptx command: {other}")),
