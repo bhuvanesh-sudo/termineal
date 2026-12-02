@@ -1,4 +1,5 @@
 // The search card shared by the start screen and the Ctrl+P palette.
+import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { App } from "../app";
 import { backend, type Project, type Shortcut } from "../backend";
@@ -291,10 +292,8 @@ export function installPalette(app: App): void {
     prevProjects?.();
     void loadShortcuts().then(refresh);
   };
-  void import("@tauri-apps/api/event").then(({ listen }) =>
-    listen<{ warning: string | null }>("shortcuts-changed", (e) => {
-      if (e.payload.warning) toast(e.payload.warning);
-      void loadShortcuts().then(refresh);
-    }),
-  );
+  void listen<{ warning: string | null }>("shortcuts-changed", (e) => {
+    if (e.payload.warning) toast(e.payload.warning);
+    void loadShortcuts().then(refresh);
+  });
 }

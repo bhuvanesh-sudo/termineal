@@ -11,5 +11,7 @@ export default defineConfig({
     host: host || false,
     watch: { ignored: ["**/src-tauri/**", "**/crates/**", "**/target/**"] },
   },
+  // A desktop app loads its bundle from disk, so one large chunk is fine.
+  build: { chunkSizeWarningLimit: 2000 },
   test: { environment: "jsdom", include: ["src/**/*.test.ts"] },
 });
