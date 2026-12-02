@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { ANSI_DARK, ANSI_LIGHT } from "./ansi";
 import { extractAccent } from "./accent";
-import { blend, contrastRatio, effectivePanelAlpha, ensureContrast, FG, minPanelAlpha, PANEL, pickTheme, relativeLuminance } from "./color";
+import { blend, contrastRatio, effectivePanelAlpha, ensureContrast, FG, minPanelAlpha, onWallpaperInk, PANEL, pickTheme, relativeLuminance } from "./color";
 
 test("luminance and contrast", () => {
   expect(relativeLuminance("#ffffff")).toBeCloseTo(1);
@@ -69,4 +69,13 @@ test("ensureContrast keeps readable accents and fixes faint ones", () => {
   const fixed = ensureContrast("#ffb68a", PANEL.light, 4.5);
   expect(contrastRatio(fixed, PANEL.light)).toBeGreaterThanOrEqual(4.5);
   expect(fixed).not.toBe("#ffb68a");
+});
+
+test("text drawn straight on the wallpaper contrasts with the wallpaper, not the glass", () => {
+  const stats = (avg: string) => ({ avg, avgLuminance: relativeLuminance(avg), p10: avg, p90: avg });
+  expect(onWallpaperInk(stats("#14121c"))).toBe(FG.dark); // dark picture → light text
+  expect(onWallpaperInk(stats("#e8e4d8"))).toBe(FG.light); // bright picture → dark text
+  for (const bg of ["#14121c", "#e8e4d8", "#7a7a7a", "#3a5b8c"]) {
+    expect(contrastRatio(onWallpaperInk(stats(bg)), bg)).toBeGreaterThanOrEqual(4.5);
+  }
 });

@@ -414,11 +414,11 @@ body.start-open .bottom-bar {
 }
 .start-mark {
   font: 500 44px var(--mono);
-  color: var(--accent);
+  color: var(--accent-on-wall, var(--accent));
 }
 .start-sub {
   font: 15px var(--heading);
-  color: var(--fg-dim);
+  color: var(--on-wall, var(--fg-dim));
   text-align: center;
 }
 .palette-overlay {

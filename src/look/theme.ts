@@ -4,7 +4,7 @@ import type { Settings } from "../backend";
 import type { TerminalView } from "../term/terminal-view";
 import { extractAccent } from "./accent";
 import { ANSI_DARK, ANSI_LIGHT } from "./ansi";
-import { blend, effectivePanelAlpha, ensureContrast, FG, hexToRgb, MIN_CONTRAST, PANEL, pickTheme, type Theme, type WallpaperStats } from "./color";
+import { blend, effectivePanelAlpha, ensureContrast, FG, hexToRgb, MIN_CONTRAST, onWallpaperInk, PANEL, pickTheme, type Theme, type WallpaperStats } from "./color";
 import { prepareWallpaper } from "./wallpaper";
 
 interface Look {
@@ -26,6 +26,11 @@ export function applyLook(settings: Settings, stats: WallpaperStats, image: Imag
   root.setProperty("--fg", FG[theme]);
   root.setProperty("--fg-dim", `rgba(${fr}, ${fg}, ${fb}, 0.66)`);
   root.setProperty("--accent", accent);
+  // For text drawn straight on the wallpaper (start screen heading), which
+  // must contrast with the picture rather than with the glass.
+  root.setProperty("--on-wall", onWallpaperInk(stats));
+  // Large text needs 3:1 (the start screen's ❯_ mark).
+  root.setProperty("--accent-on-wall", ensureContrast(raw, stats.avg, 3));
   root.setProperty("--on-accent", PANEL[theme]);
   root.setProperty("--bar-bg", `rgba(${pr}, ${pg}, ${pb}, ${Math.max(alpha, 0.85)})`);
   root.setProperty("--card-bg", `rgba(${pr}, ${pg}, ${pb}, 0.92)`);

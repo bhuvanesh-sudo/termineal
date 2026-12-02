@@ -77,3 +77,20 @@ export function ensureContrast(color: string, bg: string, min: number): string {
   }
   return target;
 }
+
+/** Text colour for things drawn straight on the wallpaper (not on glass):
+ * light text on a dark picture, dark text on a bright one. */
+export function onWallpaperInk(stats: WallpaperStats): string {
+  const lightInk = FG.dark;
+  const darkInk = FG.light;
+  const best = contrastRatio(lightInk, stats.avg) >= contrastRatio(darkInk, stats.avg) ? lightInk : darkInk;
+  // Mid-grey pictures: push the ink further the way it already leans
+  // (dark toward black, light toward white) until it reads.
+  if (contrastRatio(best, stats.avg) >= MIN_CONTRAST) return best;
+  const target = best === darkInk ? "#000000" : "#ffffff";
+  for (let i = 1; i <= 100; i++) {
+    const c = blend(target, best, i / 100);
+    if (contrastRatio(c, stats.avg) >= MIN_CONTRAST) return c;
+  }
+  return target;
+}
