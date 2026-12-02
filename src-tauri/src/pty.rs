@@ -151,10 +151,13 @@ impl PtyManager {
                         if let Some(chunk) = batcher.take() {
                             sink(PtyEvent::Data(chunk));
                         }
-                        // Removing the session closes the PTY, which also
-                        // unblocks the reader thread.
-                        sessions.lock().unwrap().remove(&id_owned);
+                        // Take the session out first so the id is free, then
+                        // report the exit, and only then close the PTY:
+                        // closing a Windows ConPTY can block for a while, and
+                        // it must never hold the lock or delay the Exit event.
+                        let session = sessions.lock().unwrap().remove(&id_owned);
                         sink(PtyEvent::Exit(code));
+                        drop(session);
                         return;
                     }
                 }
