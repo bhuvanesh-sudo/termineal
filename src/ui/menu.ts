@@ -5,6 +5,10 @@ export interface MenuItem {
   hint?: string;
   icon?: string;
   divider?: boolean;
+  /** A small section label, not clickable. */
+  heading?: boolean;
+  /** Tooltip. */
+  title?: string;
   action?: () => void;
 }
 
@@ -37,12 +41,20 @@ export function showMenu(anchor: HTMLElement, items: MenuItem[], opts: { title?:
       menu.appendChild(d);
       continue;
     }
+    if (item.heading) {
+      const h = document.createElement("div");
+      h.className = "menu-title";
+      h.textContent = item.label;
+      menu.appendChild(h);
+      continue;
+    }
     const b = document.createElement("button");
     b.className = "menu-item";
     b.setAttribute("role", "menuitem");
     b.innerHTML = `${item.icon ?? ""}<span class="menu-label"></span>${item.hint ? '<span class="menu-hint"></span>' : ""}`;
     b.querySelector(".menu-label")!.textContent = item.label;
     if (item.hint) b.querySelector(".menu-hint")!.textContent = item.hint;
+    if (item.title) b.title = item.title;
     b.addEventListener("click", () => {
       close();
       item.action?.();

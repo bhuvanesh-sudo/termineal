@@ -281,6 +281,8 @@ body.mode-mouse {
   position: fixed;
   z-index: 50;
   min-width: 220px;
+  max-height: calc(100vh - 70px);
+  overflow-y: auto;
   padding: 6px;
   border-radius: 12px;
   background: var(--card-bg);
