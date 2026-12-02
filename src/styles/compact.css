@@ -1,0 +1,58 @@
+/* Small windows (under 900 px wide): the normal case. Driven by body.compact. */
+body.compact {
+  --bar-h: 32px;
+}
+body.compact.mode-mouse {
+  --bar-h: 40px;
+}
+body.compact .bottom-bar {
+  padding: 0 6px;
+  gap: 4px;
+  font-size: 11px;
+}
+body.compact .pill {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  gap: 6px;
+}
+body.compact .bar-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+}
+body.compact .bar-btn svg {
+  width: 16px;
+  height: 16px;
+}
+body.compact .split {
+  gap: 6px;
+}
+body.compact .stage:has(> .split) {
+  padding: 6px;
+}
+body.compact .split .pane {
+  border-radius: 9px;
+}
+body.compact .pane-header {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+body.compact .pane-body {
+  padding: 6px 8px;
+}
+body.compact .palette-overlay {
+  padding-top: 32px;
+}
+body.compact .pal-card {
+  width: calc(100vw - 32px);
+}
+body.compact .pal-row {
+  padding: 8px 10px;
+}
+body.compact .pal-input-row {
+  padding: 11px 14px;
+}
+body.compact .pal-label {
+  font-size: 13px;
+}
