@@ -102,7 +102,7 @@ npm install
 npm run tauri dev      # run it
 cargo test --workspace # Rust tests
 npx vitest run         # front-end tests
-npm run release        # build the installer (src-tauri\target\release\bundle\nsis\)
+npm run release        # build the installer (target\release\bundle\nsis\)
 ```
 
 Use `npm run release` rather than `tauri build`: it builds the `ptx` helper first and bundles it with the app.
