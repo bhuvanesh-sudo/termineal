@@ -44,5 +44,5 @@ pub fn run() {
             commands::path_exists,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Project Terminal");
+        .expect("error while running termineal");
 }

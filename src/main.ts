@@ -1,4 +1,4 @@
-// Project Terminal front end entry.
+// termineal front end entry.
 import "./styles/base.css";
 import "./styles/compact.css";
 import { createApp } from "./app";
@@ -22,5 +22,5 @@ async function boot() {
 }
 
 boot().catch((e) => {
-  document.body.textContent = `Project Terminal couldn't start: ${e}`;
+  document.body.textContent = `termineal couldn't start: ${e}`;
 });
