@@ -2,12 +2,14 @@
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { App } from "../app";
 import { backend, type Settings } from "../backend";
+import { DEFAULT_FONT, FONT_CHOICES } from "../look/fonts";
 import { toast } from "./toast";
 
 const IMAGE_FILTER = [{ name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"] }];
 
 export function installSettings(app: App, refreshLook: () => Promise<void>): void {
   let el: HTMLElement | null = null;
+  let customFontOpen = false;
 
   const save = async (patch: Partial<Settings>, look = false) => {
     await app.updateSettings({ ...app.settings(), ...patch });
@@ -71,19 +73,19 @@ export function installSettings(app: App, refreshLook: () => Promise<void>): voi
     return s;
   }
 
-  function slider(value: number, onInput: (v: number) => void): HTMLElement {
+  function slider(value: number, onInput: (v: number) => void, range: { min: number; max: number; unit: string } = { min: 0, max: 100, unit: "%" }): HTMLElement {
     const wrap = document.createElement("div");
     wrap.className = "set-slider";
     const i = document.createElement("input");
     i.type = "range";
-    i.min = "0";
-    i.max = "100";
+    i.min = String(range.min);
+    i.max = String(range.max);
     i.value = String(Math.round(value));
     const out = document.createElement("span");
-    out.textContent = `${i.value}%`;
+    out.textContent = `${i.value}${range.unit}`;
     let t: ReturnType<typeof setTimeout> | undefined;
     i.addEventListener("input", () => {
-      out.textContent = `${i.value}%`;
+      out.textContent = `${i.value}${range.unit}`;
       clearTimeout(t);
       t = setTimeout(() => onInput(Number(i.value)), 120);
     });
@@ -164,6 +166,41 @@ export function installSettings(app: App, refreshLook: () => Promise<void>): voi
       body.append(row("Accent colour", c));
     }
 
+    section("Text");
+    const custom = !FONT_CHOICES.includes(s.terminalFont);
+    body.append(
+      row(
+        "Terminal font",
+        select(custom ? "custom" : s.terminalFont, [...FONT_CHOICES.map((f): [string, string] => [f, f === DEFAULT_FONT ? `${f} (built in)` : f]), ["custom", "Custom…"]], (v) => {
+          if (v === "custom") {
+            customFontOpen = true;
+            render();
+            el?.querySelector<HTMLInputElement>("#set-custom-font")?.focus();
+          } else {
+            customFontOpen = false;
+            void save({ terminalFont: v }).then(render);
+          }
+        }),
+        "Cascadia fonts come with Windows Terminal. A font that isn't installed falls back to JetBrains Mono.",
+      ),
+    );
+    if (custom || customFontOpen) {
+      const f = document.createElement("input");
+      f.className = "set-text";
+      f.placeholder = "Font name, e.g. Fira Code";
+      f.value = custom ? s.terminalFont : "";
+      f.spellcheck = false;
+      f.addEventListener("change", () => void save({ terminalFont: f.value.trim() || DEFAULT_FONT }));
+      const r = row("Font name", f);
+      f.id = "set-custom-font";
+      r.querySelector("label")!.htmlFor = "set-custom-font";
+      body.append(r);
+    }
+    body.append(
+      row("Font size", slider(s.fontSize, (v) => void save({ fontSize: v }), { min: 10, max: 20, unit: " px" }), "Small windows use one size smaller."),
+      row("Line spacing", select(s.lineSpacing, [["compact", "Compact"], ["normal", "Normal"], ["relaxed", "Relaxed"]], (v) => void save({ lineSpacing: v }))),
+    );
+
     section("Shells");
     body.append(
       row("Default shell", select(s.defaultShell, [["powerShell", "PowerShell"], ["gitBash", "Git Bash"], ["cmd", "Command Prompt"]], (v) => void save({ defaultShell: v }))),
@@ -177,6 +214,7 @@ export function installSettings(app: App, refreshLook: () => Promise<void>): voi
     body.append(
       row("Git Bash path", gb),
       row("Venv auto-activation", toggle(s.venvAutoActivate, (v) => void save({ venvAutoActivate: v })), "Applies to new terminals."),
+      row("Styled prompt", toggle(s.styledPrompt, (v) => void save({ styledPrompt: v })), "❯ project/folder in your accent colour. Off keeps each shell's own prompt. Applies to new terminals."),
     );
 
     section("Projects and windows");

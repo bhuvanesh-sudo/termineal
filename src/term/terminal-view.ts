@@ -14,14 +14,14 @@ export interface TerminalView {
   onInput(cb: (s: string) => void): void;
   onCwd(cb: (path: string) => void): void;
   onAppCommand(cb: (c: AppCommand) => void): void;
-  setFontSize(px: number): void;
+  setFont(font: { fontFamily: string; fontSize: number; lineHeight: number }): void;
   setTheme(theme: ITheme, minimumContrastRatio: number): void;
   dispose(): void;
 }
 
 export function createTerminalView(host: HTMLElement): TerminalView {
   const term = new Terminal({
-    fontFamily: "JetBrains Mono, ui-monospace, monospace",
+    fontFamily: '"JetBrains Mono", ui-monospace, monospace',
     fontSize: 13,
     scrollback: 10000,
     allowTransparency: true,
@@ -71,8 +71,10 @@ export function createTerminalView(host: HTMLElement): TerminalView {
     },
     onCwd: (cb) => cwdCbs.push(cb),
     onAppCommand: (cb) => cmdCbs.push(cb),
-    setFontSize: (px) => {
-      if (term.options.fontSize !== px) term.options.fontSize = px;
+    setFont: (f) => {
+      if (term.options.fontFamily !== f.fontFamily) term.options.fontFamily = f.fontFamily;
+      if (term.options.fontSize !== f.fontSize) term.options.fontSize = f.fontSize;
+      if (term.options.lineHeight !== f.lineHeight) term.options.lineHeight = f.lineHeight;
     },
     setTheme: (theme, ratio) => {
       term.options.theme = theme;

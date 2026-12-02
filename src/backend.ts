@@ -1,5 +1,6 @@
 // Typed wrappers around the Rust commands.
 import { invoke } from "@tauri-apps/api/core";
+import type { LineSpacing } from "./look/fonts";
 import type { ShellKind } from "./model/workspace";
 
 export type ProjectKind = "js" | "python" | "other";
@@ -30,6 +31,10 @@ export interface Settings {
   venvAutoActivate: boolean;
   inputMode: InputMode;
   firstRunDone: boolean;
+  terminalFont: string;
+  fontSize: number;
+  lineSpacing: LineSpacing;
+  styledPrompt: boolean;
 }
 
 export interface Shortcut {

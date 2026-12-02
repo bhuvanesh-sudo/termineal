@@ -27,6 +27,7 @@ import { folderOf } from "./model/labels";
 import { spawnPtyWith, type PtyHandle } from "./term/pty-client";
 import { createTerminalView, type TerminalView } from "./term/terminal-view";
 import { renderBottomBar } from "./ui/bottom-bar";
+import { terminalFont } from "./look/fonts";
 import { closeMenu } from "./ui/menu";
 import { renderPaneLayout } from "./ui/pane-layout";
 import { SHELL_NAMES, showShellMenu } from "./ui/shell-menu";
@@ -56,7 +57,7 @@ export interface App {
   moveFocus(d: "left" | "right" | "up" | "down"): void;
   setMode(m: InputMode): void;
   startRename(): void;
-  newTerminalMenu(anchor?: HTMLElement): void;
+  newTerminalMenu(anchor?: HTMLElement): Promise<void>;
   openVsCodeForActive(): void;
   focusedView(): TerminalView | undefined;
   focusedPane(): Pane | undefined;
@@ -126,7 +127,7 @@ export async function createApp(root: HTMLElement): Promise<App> {
     const notice = el.querySelector<HTMLElement>(".pane-notice")!;
     parking.appendChild(el);
     const view = createTerminalView(body);
-    view.setFontSize(compact() ? 12 : 13);
+    view.setFont(terminalFont(settings, compact()));
     app.hooks.onViewCreated?.(view);
 
     const rec: PaneRec = { el, header, body, notice, view, pty: null, resize: new ResizeObserver(() => fitPane(pane.id)) };
@@ -275,7 +276,8 @@ export async function createApp(root: HTMLElement): Promise<App> {
     });
   }
 
-  function newTerminalMenu(anchor?: HTMLElement) {
+  async function newTerminalMenu(anchor?: HTMLElement) {
+    const shortcuts = await backend.shortcutsList().catch(() => []);
     const p = focusedPane();
     const proj = projectFor(p);
     const a = anchor ?? bar.querySelector<HTMLElement>(".pill.active") ?? bar;
@@ -288,6 +290,13 @@ export async function createApp(root: HTMLElement): Promise<App> {
         else void openProject(proj ?? null, s, { forceNew: true });
       },
       onSplit: () => void splitFocused("row"),
+      shortcuts,
+      onShortcut: (name) => {
+        // Typed without Enter, like picking it in Ctrl+P, so arguments can follow.
+        const view = app.focusedView();
+        view?.term.input(`${name} `, true);
+        view?.focus();
+      },
       onClose: focusActive,
     });
   }
@@ -362,7 +371,7 @@ export async function createApp(root: HTMLElement): Promise<App> {
       rec.el.classList.toggle("focused", multi && t?.focusedPane === id);
       rec.header.hidden = !multi;
       if (pane) rec.header.textContent = `${folderOf(pane) || pane.project || "Projects"} · ${SHELL_NAMES[pane.shell].replace("Command Prompt", "CMD")}`;
-      rec.view.setFontSize(c ? 12 : 13);
+      rec.view.setFont(terminalFont(settings, c));
     }
     if (t) {
       const els = new Map<string, HTMLElement>();
