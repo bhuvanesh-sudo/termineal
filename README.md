@@ -10,14 +10,16 @@ Built with [Tauri 2](https://tauri.app), Rust and [xterm.js](https://xtermjs.org
 
 ## What it does
 
-- **Opens straight into your projects.** The start screen lists every folder in your projects folder, last opened first. Press `1`–`9` or type a few letters to open one. A pinned **Projects folder** entry opens a terminal in the folder itself (handy for `newproj` or cloning).
+- **Opens straight into your projects.** The start screen lists every folder in your projects folder, last opened first. Press `1`–`9` or type a few letters to open one. A pinned **Projects folder** entry opens a terminal in the folder itself (handy for `newproj` or cloning). Right-click a project (or `Shift+F10`) to pin it to the top or hide it from the list; hidden projects still turn up when you search.
 - **Three shells, one window.** PowerShell is the default; Git Bash and CMD open when you ask for them. Run several copies of the same shell, e.g. a backend and a frontend.
-- **Tabs and splits.** One tab bar shared by all projects. Split a tab side by side or top and bottom; in a small window the panes stack.
+- **Tabs and splits.** One tab bar shared by all projects. Split a tab side by side or top and bottom, then drag the gap between panes to resize (double-click it, or `Ctrl+Alt+=`, to even them out). In a small window the panes stack. A tab in the background shows a pulsing dot while it prints and a solid dot once its command has finished.
 - **Keys only, or mouse.** Press `F1` to switch. In keys-only mode the buttons disappear and everything has a shortcut. In mouse mode you get home, tabs with ×, a **+** menu for new shells, a VS Code button and settings.
 - **Shortcut commands** for the long ones: `venv`, `save "msg"`, `newrepo`, `killport 3000` and more. They work the same in all three shells.
 - **Venvs activate themselves** when you open a Python project or `cd` into a folder that has one.
 - **Your own look.** Your wallpaper, blur from 0 to 100%, glass transparency, light or dark picked from the wallpaper's brightness, and an accent colour taken from the picture. Text never drops below 4.5:1 contrast, whatever the wallpaper.
-- **A prompt that says where you are.** `❯ leg-rag/backend` in your accent colour, the same in PowerShell, Git Bash and CMD (switch it off to keep each shell's own prompt).
+- **A prompt that says where you are.** `❯ leg-rag/backend (main)` in your accent colour, with the git branch when there is one, the same in PowerShell and Git Bash (CMD shows the folder). Switch it off to keep each shell's own prompt.
+- **Handy terminal extras.** `Ctrl+click` opens links, `Ctrl+F` searches the output, `Ctrl+=` / `Ctrl+-` / `Ctrl+0` or `Ctrl+wheel` zooms, and dropping files on a terminal types their paths, quoted for that shell.
+- **An optional show/hide hotkey** that works from any app. It's off until you pick one in Settings.
 - **Your font.** JetBrains Mono built in, Cascadia Code, Cascadia Mono, Consolas, or any font you have installed, at the size and line spacing you like.
 - **A colour per project**, chosen by you, shown on the start screen and on its tabs.
 - **Picks up where you left off.** Tabs, splits, folders and shells come back after a restart (nothing is re-run).
@@ -47,6 +49,9 @@ Every key goes to termineal first; anything that isn't an app shortcut goes to t
 | `Alt+←↑↓→` | Move between panes |
 | `Ctrl+Shift+W` | Close pane |
 | `F2` | Rename tab |
+| `Ctrl+F` | Find in the output (`Enter` / `Shift+Enter` for next / previous) |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Bigger / smaller / normal text (also `Ctrl+wheel`) |
+| `Ctrl+Alt+=` | Make all splits in the tab equal |
 | `Alt+V` | Open in VS Code |
 | `Ctrl+,` | Settings |
 | `F1` | Keys-only / mouse mode |
@@ -84,7 +89,7 @@ Everything termineal remembers lives in `%APPDATA%\dev.termineal.app`, never in 
 | `settings.json` | Everything on the settings screen |
 | `shortcuts.json` | Shortcut commands (edit freely; mistakes are skipped with a warning) |
 | `keybindings.json` | App keys |
-| `state.json` | Last-opened times, project colours, `run` overrides |
+| `state.json` | Last-opened times, project colours, pinned and hidden projects, `run` overrides |
 | `session.json` | Open tabs, for restoring |
 
 ## Building it
