@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from "vitest";
-import { emptyWorkspace, openTab, panesOf, renameTab, setCwd, setIdGenerator, split, type Workspace } from "./workspace";
+import { emptyWorkspace, openTab, panesOf, renameTab, setCwd, setIdGenerator, setSplitRatio, split, type Layout, type Workspace } from "./workspace";
 import { restoreSession, serializeSession, sessionPaths, type SessionData } from "./session";
 
 let n = 0;
@@ -114,4 +114,17 @@ test("panes in the projects folder are dropped when that folder is gone", () => 
   const data = serializeSession(sample());
   const r = restoreSession(data, { ...ctx(), projectPath: (n: string | null) => (n === null ? null : paths[n] ?? null) });
   expect(Object.values(r.panes).some((p) => p.project === null)).toBe(false);
+});
+
+test("split sizes are saved and restored; bad sizes fall back to half", () => {
+  let ws = sample();
+  ws = setSplitRatio(ws, ws.tabs[0].id, [], 0.3);
+  const data = serializeSession(ws);
+  const back = restoreSession(data, ctx());
+  expect((back.tabs[0].layout as Extract<Layout, { split: string }>).ratio).toBe(0.3);
+  const bad = JSON.parse(JSON.stringify(data));
+  bad.tabs[0].layout.ratio = "wide";
+  expect((restoreSession(bad, ctx()).tabs[0].layout as Extract<Layout, { split: string }>).ratio).toBeUndefined();
+  bad.tabs[0].layout.ratio = 7;
+  expect((restoreSession(bad, ctx()).tabs[0].layout as Extract<Layout, { split: string }>).ratio).toBe(0.85);
 });

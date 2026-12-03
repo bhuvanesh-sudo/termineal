@@ -1,6 +1,6 @@
 // Saving and restoring the open tabs between launches. Only where each
 // terminal was (project, folder, shell) is saved; nothing is re-run.
-import { panesOf, type Layout, type Pane, type ShellKind, type Tab, type Workspace, emptyWorkspace } from "./workspace";
+import { MIN_RATIO, panesOf, type Layout, type Pane, type ShellKind, type Tab, type Workspace, emptyWorkspace } from "./workspace";
 
 export interface PaneData {
   project: string | null;
@@ -8,7 +8,7 @@ export interface PaneData {
   cwd: string;
 }
 
-export type LayoutData = { pane: PaneData } | { split: "row" | "col"; children: [LayoutData, LayoutData] };
+export type LayoutData = { pane: PaneData } | { split: "row" | "col"; ratio?: number; children: [LayoutData, LayoutData] };
 
 export interface SessionData {
   version: 1;
@@ -29,7 +29,8 @@ function layoutToData(ws: Workspace, l: Layout): LayoutData {
     const p = ws.panes[l.pane];
     return { pane: { project: p.project, shell: p.shell, cwd: p.cwd } };
   }
-  return { split: l.split, children: [layoutToData(ws, l.children[0]), layoutToData(ws, l.children[1])] };
+  const children: [LayoutData, LayoutData] = [layoutToData(ws, l.children[0]), layoutToData(ws, l.children[1])];
+  return l.ratio === undefined ? { split: l.split, children } : { split: l.split, ratio: l.ratio, children };
 }
 
 export function serializeSession(ws: Workspace): SessionData {
@@ -83,7 +84,11 @@ function restoreLayout(l: LayoutData, ctx: RestoreContext, panes: Record<string,
   }
   const a = restoreLayout(l.children[0], ctx, panes);
   const b = restoreLayout(l.children[1], ctx, panes);
-  if (a && b) return { split: l.split, children: [a, b] };
+  if (a && b) {
+    const r = l.ratio;
+    if (typeof r !== "number" || !Number.isFinite(r)) return { split: l.split, children: [a, b] };
+    return { split: l.split, ratio: Math.min(1 - MIN_RATIO, Math.max(MIN_RATIO, r)), children: [a, b] };
+  }
   return a ?? b;
 }
 

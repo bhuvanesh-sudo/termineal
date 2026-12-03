@@ -84,6 +84,13 @@ export function renderBottomBar(host: HTMLElement, ws: Workspace, o: BarOptions,
       label.className = "pill-label";
       label.textContent = `${i + 1} ${tabLabel(ws, tab, o.compact)}`;
       pill.appendChild(label);
+      if (tab.activity) {
+        const a = document.createElement("span");
+        a.className = `pill-activity ${tab.activity}`;
+        a.title = tab.activity === "done" ? "Finished" : "New output";
+        a.setAttribute("aria-label", a.title);
+        pill.appendChild(a);
+      }
       pill.addEventListener("click", () => h.selectTab(tab.id));
       pill.addEventListener("dblclick", () => h.startRename(tab.id));
     }

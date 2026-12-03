@@ -74,7 +74,7 @@ select:focus-visible {
 .split {
   display: flex;
   flex: 1;
-  gap: 10px;
+  gap: 0;
   min-width: 0;
   min-height: 0;
 }
@@ -88,6 +88,36 @@ select:focus-visible {
   flex: 1 1 0;
   min-width: 0;
   min-height: 0;
+}
+/* The 10px gap between panes is the drag handle. */
+.split > .split-handle {
+  flex: 0 0 10px;
+  position: relative;
+  touch-action: none;
+}
+.split-handle-row {
+  cursor: col-resize;
+}
+.split-handle-col {
+  cursor: row-resize;
+}
+.split-handle::after {
+  content: "";
+  position: absolute;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.split-handle-row::after {
+  inset: 30% 4px;
+}
+.split-handle-col::after {
+  inset: 4px 30%;
+}
+.split-handle:hover::after,
+.split-handle.dragging::after {
+  opacity: 0.6;
 }
 .stage:has(> .split) {
   padding: 10px;
@@ -751,4 +781,106 @@ body.start-open .bottom-bar {
 }
 *::-webkit-scrollbar-button {
   display: none;
+}
+
+.pal-pin {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: -2px;
+  color: var(--fg-dim);
+}
+.pal-pin svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------- find bar (Ctrl+F) ---------- */
+.pane {
+  position: relative;
+}
+.find-bar {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  left: auto;
+  max-width: calc(100% - 28px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 4px 4px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--card-bg);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  font: 13px var(--ui);
+  color: var(--fg);
+}
+.find-icon svg {
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+.find-bar input {
+  width: 160px;
+  min-width: 50px;
+  flex: 1 1 160px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--fg);
+  font: 13px var(--mono);
+}
+.find-count {
+  flex: none;
+  color: var(--fg-dim);
+  font-size: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+.find-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.find-btn:hover {
+  background: var(--hover);
+}
+.find-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- background tab activity ---------- */
+.pill-activity {
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 50%;
+  flex: none;
+}
+.pill-activity.output {
+  background: var(--fg-dim);
+  animation: pill-pulse 1.4s ease-in-out infinite;
+}
+.pill-activity.done {
+  background: var(--accent);
+}
+@keyframes pill-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill-activity.output {
+    animation: none;
+  }
 }

@@ -1,8 +1,14 @@
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import {
   closePane,
   emptyWorkspace,
+  evenSplits,
+  focusTab,
   focusTabIndex,
+  noteOutput,
+  notePrompt,
+  setSplitRatio,
+  type Layout,
   markExited,
   mostRecentTabFor,
   moveFocus,
@@ -98,4 +104,74 @@ test("mostRecentTabFor picks the last focused tab of that project", () => {
   expect(mostRecentTabFor(ws, "chat-app")?.id).toBe(ws.tabs[0].id);
   expect(mostRecentTabFor(ws, "nope")).toBeUndefined();
   expect(mostRecentTabFor(ws, null)).toBeUndefined();
+});
+
+const P = (project: string): Omit<Pane, "id"> => ({ ...chat(), project });
+
+describe("resizable splits", () => {
+  const ratioOf = (l: Layout) => ("split" in l ? (l.ratio ?? 0.5) : undefined);
+
+  test("a split's size can be set, within limits", () => {
+    let ws = openTab(emptyWorkspace(), P("a"), 1);
+    ws = split(ws, "row", P("b"), 2);
+    const t = ws.tabs[0];
+    expect(ratioOf(setSplitRatio(ws, t.id, [], 0.7).tabs[0].layout)).toBe(0.7);
+    expect(ratioOf(setSplitRatio(ws, t.id, [], 0.99).tabs[0].layout)).toBe(0.85);
+    expect(ratioOf(setSplitRatio(ws, t.id, [], 0.01).tabs[0].layout)).toBe(0.15);
+  });
+
+  test("sizes survive splitting another pane and closing one", () => {
+    let ws = openTab(emptyWorkspace(), P("a"), 1);
+    ws = split(ws, "row", P("b"), 2); // [a | b], b focused
+    ws = setSplitRatio(ws, ws.tabs[0].id, [], 0.3);
+    ws = split(ws, "col", P("c"), 3); // [a | [b / c]]
+    const outer = ws.tabs[0].layout;
+    expect(ratioOf(outer)).toBe(0.3);
+    ws = setSplitRatio(ws, ws.tabs[0].id, [1], 0.6);
+    const c = ws.tabs[0].focusedPane;
+    ws = closePane(ws, c); // [a | b]
+    expect(ratioOf(ws.tabs[0].layout)).toBe(0.3);
+  });
+
+  test("evening out resets every split in the tab", () => {
+    let ws = openTab(emptyWorkspace(), P("a"), 1);
+    ws = split(ws, "row", P("b"), 2);
+    ws = split(ws, "col", P("c"), 3);
+    ws = setSplitRatio(ws, ws.tabs[0].id, [], 0.3);
+    ws = setSplitRatio(ws, ws.tabs[0].id, [1], 0.8);
+    const even = evenSplits(ws, ws.tabs[0].id).tabs[0].layout;
+    expect(ratioOf(even)).toBe(0.5);
+    expect("split" in even && ratioOf(even.children[1])).toBe(0.5);
+  });
+});
+
+describe("activity dots on background tabs", () => {
+  function twoTabs() {
+    let ws = openTab(emptyWorkspace(), P("a"), 1);
+    const bgPane = ws.tabs[0].focusedPane;
+    ws = openTab(ws, P("b"), 2); // second tab is active
+    return { ws, bgPane, bgTab: ws.tabs[0].id };
+  }
+
+  test("output in a background tab marks it; the active tab never is", () => {
+    const { ws, bgPane } = twoTabs();
+    const w = noteOutput(ws, bgPane);
+    expect(w.tabs[0].activity).toBe("output");
+    expect(noteOutput(w, w.tabs[1].focusedPane).tabs[1].activity).toBeUndefined();
+  });
+
+  test("a prompt after output means its command finished", () => {
+    const { ws, bgPane } = twoTabs();
+    expect(notePrompt(ws, bgPane).tabs[0].activity).toBeUndefined(); // no output yet
+    const w = notePrompt(noteOutput(ws, bgPane), bgPane);
+    expect(w.tabs[0].activity).toBe("done");
+    expect(noteOutput(w, bgPane).tabs[0].activity).toBe("output"); // new output after that
+  });
+
+  test("a background shell exiting counts as finished; visiting the tab clears it", () => {
+    const { ws, bgPane, bgTab } = twoTabs();
+    const w = markExited(noteOutput(ws, bgPane), bgPane, 0);
+    expect(w.tabs[0].activity).toBe("done");
+    expect(focusTab(w, bgTab, 5).tabs[0].activity).toBeUndefined();
+  });
 });

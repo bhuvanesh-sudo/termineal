@@ -1,9 +1,16 @@
-// Puts the active tab's pane elements into nested split containers.
+// Puts the active tab's pane elements into nested split containers,
+// with a draggable divider between the two sides of each split.
 import { effectiveSplit } from "../model/compact";
 import type { Layout } from "../model/workspace";
 
-export function renderPaneLayout(host: HTMLElement, layout: Layout, paneEls: Map<string, HTMLElement>, widthPx: number): void {
-  const build = (l: Layout): HTMLElement => {
+export function renderPaneLayout(
+  host: HTMLElement,
+  layout: Layout,
+  paneEls: Map<string, HTMLElement>,
+  widthPx: number,
+  onRatio?: (path: number[], ratio: number, done: boolean) => void,
+): void {
+  const build = (l: Layout, path: number[]): HTMLElement => {
     if ("pane" in l) {
       const el = paneEls.get(l.pane);
       if (el) return el;
@@ -11,10 +18,49 @@ export function renderPaneLayout(host: HTMLElement, layout: Layout, paneEls: Map
       missing.className = "pane";
       return missing;
     }
+    const dir = effectiveSplit(l.split, widthPx);
     const box = document.createElement("div");
-    box.className = `split split-${effectiveSplit(l.split, widthPx)}`;
-    box.append(build(l.children[0]), build(l.children[1]));
+    box.className = `split split-${dir}`;
+    const a = build(l.children[0], [...path, 0]);
+    const b = build(l.children[1], [...path, 1]);
+    const apply = (r: number) => {
+      a.style.flex = `${r} 1 0`;
+      b.style.flex = `${1 - r} 1 0`;
+    };
+    apply(l.ratio ?? 0.5);
+
+    const handle = document.createElement("div");
+    handle.className = `split-handle split-handle-${dir}`;
+    handle.title = "Drag to resize · Ctrl+Alt+= evens out";
+    handle.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      handle.setPointerCapture(e.pointerId);
+      handle.classList.add("dragging");
+      const rect = box.getBoundingClientRect();
+      const ratioAt = (ev: PointerEvent) =>
+        dir === "row" ? (ev.clientX - rect.left) / rect.width : (ev.clientY - rect.top) / rect.height;
+      let last = l.ratio ?? 0.5;
+      const move = (ev: PointerEvent) => {
+        last = Math.min(0.85, Math.max(0.15, ratioAt(ev)));
+        apply(last);
+        onRatio?.(path, last, false);
+      };
+      const up = () => {
+        handle.removeEventListener("pointermove", move);
+        handle.classList.remove("dragging");
+        onRatio?.(path, last, true);
+      };
+      handle.addEventListener("pointermove", move);
+      handle.addEventListener("pointerup", up, { once: true });
+      handle.addEventListener("pointercancel", up, { once: true });
+    });
+    handle.addEventListener("dblclick", () => {
+      apply(0.5);
+      onRatio?.(path, 0.5, true);
+    });
+    box.append(a, handle, b);
     return box;
   };
-  host.replaceChildren(build(layout));
+  host.replaceChildren(build(layout, []));
 }

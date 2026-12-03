@@ -13,7 +13,8 @@ export interface Pane {
   exited?: number;
 }
 
-export type Layout = { pane: string } | { split: "row" | "col"; children: [Layout, Layout] };
+/** ratio: share of the first child (0.15–0.85); missing means half. */
+export type Layout = { pane: string } | { split: "row" | "col"; ratio?: number; children: [Layout, Layout] };
 
 export interface Tab {
   id: string;
@@ -21,6 +22,8 @@ export interface Tab {
   focusedPane: string;
   customName?: string;
   lastFocusedAt: number;
+  /** Background tab: new output, or a command that has since finished. */
+  activity?: "output" | "done";
 }
 
 export interface Workspace {
@@ -66,7 +69,7 @@ export function openTab(ws: Workspace, pane: Omit<Pane, "id">, now: number): Wor
 
 function replaceLeaf(layout: Layout, paneId: string, with_: Layout): Layout {
   if ("pane" in layout) return layout.pane === paneId ? with_ : layout;
-  return { split: layout.split, children: [replaceLeaf(layout.children[0], paneId, with_), replaceLeaf(layout.children[1], paneId, with_)] };
+  return { ...layout, children: [replaceLeaf(layout.children[0], paneId, with_), replaceLeaf(layout.children[1], paneId, with_)] };
 }
 
 /** Splits the active tab's focused pane; the new pane gets focus. */
@@ -84,7 +87,7 @@ function removeLeaf(layout: Layout, paneId: string): Layout | null {
   const [a, b] = layout.children.map((c) => removeLeaf(c, paneId));
   if (!a) return b;
   if (!b) return a;
-  return { split: layout.split, children: [a, b] };
+  return { ...layout, children: [a, b] };
 }
 
 export function closePane(ws: Workspace, paneId: string): Workspace {
@@ -108,7 +111,7 @@ export function closePane(ws: Workspace, paneId: string): Workspace {
 export function focusTabIndex(ws: Workspace, i: number, now: number = Date.now()): Workspace {
   const tab = ws.tabs[i - 1];
   if (!tab) return ws;
-  return { ...updateTab(ws, tab.id, (t) => ({ ...t, lastFocusedAt: now })), activeTab: tab.id };
+  return { ...updateTab(ws, tab.id, (t) => withoutActivity({ ...t, lastFocusedAt: now })), activeTab: tab.id };
 }
 
 export function focusTab(ws: Workspace, tabId: string, now: number = Date.now()): Workspace {
@@ -134,12 +137,13 @@ function rects(layout: Layout, r: Rect, out: Record<string, Rect>): Record<strin
     return out;
   }
   const [a, b] = layout.children;
+  const k = layout.ratio ?? 0.5;
   if (layout.split === "row") {
-    rects(a, { ...r, w: r.w / 2 }, out);
-    rects(b, { ...r, x: r.x + r.w / 2, w: r.w / 2 }, out);
+    rects(a, { ...r, w: r.w * k }, out);
+    rects(b, { ...r, x: r.x + r.w * k, w: r.w * (1 - k) }, out);
   } else {
-    rects(a, { ...r, h: r.h / 2 }, out);
-    rects(b, { ...r, y: r.y + r.h / 2, h: r.h / 2 }, out);
+    rects(a, { ...r, h: r.h * k }, out);
+    rects(b, { ...r, y: r.y + r.h * k, h: r.h * (1 - k) }, out);
   }
   return out;
 }
@@ -177,7 +181,55 @@ export function setCwd(ws: Workspace, paneId: string, cwd: string): Workspace {
 }
 
 export function markExited(ws: Workspace, paneId: string, code: number): Workspace {
-  return updatePane(ws, paneId, (p) => ({ ...p, exited: code }));
+  return setActivity(updatePane(ws, paneId, (p) => ({ ...p, exited: code })), paneId, () => "done");
+}
+
+export const MIN_RATIO = 0.15;
+
+/** path: child indexes from the tab's root split down to the split to change. */
+export function setSplitRatio(ws: Workspace, tabId: string, path: number[], ratio: number): Workspace {
+  const r = Math.min(1 - MIN_RATIO, Math.max(MIN_RATIO, ratio));
+  const at = (l: Layout, rest: number[]): Layout => {
+    if ("pane" in l) return l;
+    if (rest.length === 0) return { ...l, ratio: r };
+    const [i, ...more] = rest;
+    const children: [Layout, Layout] = [...l.children];
+    children[i] = at(children[i], more);
+    return { ...l, children };
+  };
+  return updateTab(ws, tabId, (t) => ({ ...t, layout: at(t.layout, path) }));
+}
+
+export function evenSplits(ws: Workspace, tabId: string): Workspace {
+  const even = (l: Layout): Layout => {
+    if ("pane" in l) return l;
+    const { ratio: _r, ...rest } = l;
+    return { ...rest, children: [even(l.children[0]), even(l.children[1])] };
+  };
+  return updateTab(ws, tabId, (t) => ({ ...t, layout: even(t.layout) }));
+}
+
+function withoutActivity(t: Tab): Tab {
+  const { activity: _a, ...rest } = t;
+  return rest;
+}
+
+function setActivity(ws: Workspace, paneId: string, next: (cur: Tab["activity"]) => Tab["activity"]): Workspace {
+  const tab = ws.tabs.find((t) => panesOf(t.layout).includes(paneId));
+  if (!tab || tab.id === ws.activeTab) return ws;
+  const a = next(tab.activity);
+  if (a === tab.activity) return ws;
+  return updateTab(ws, tab.id, (t) => (a ? { ...t, activity: a } : withoutActivity(t)));
+}
+
+/** A pane printed something. */
+export function noteOutput(ws: Workspace, paneId: string): Workspace {
+  return setActivity(ws, paneId, () => "output");
+}
+
+/** A pane's shell showed its prompt again: whatever was running has finished. */
+export function notePrompt(ws: Workspace, paneId: string): Workspace {
+  return setActivity(ws, paneId, (cur) => (cur === "output" ? "done" : cur));
 }
 
 export function clearExited(ws: Workspace, paneId: string): Workspace {

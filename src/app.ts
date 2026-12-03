@@ -12,6 +12,10 @@ import {
   focusTab,
   focusTabIndex,
   markExited,
+  noteOutput,
+  notePrompt,
+  setSplitRatio,
+  evenSplits,
   mostRecentTabFor,
   moveFocus,
   openTab,
@@ -27,7 +31,7 @@ import { folderOf } from "./model/labels";
 import { spawnPtyWith, type PtyHandle } from "./term/pty-client";
 import { createTerminalView, type TerminalView } from "./term/terminal-view";
 import { renderBottomBar } from "./ui/bottom-bar";
-import { terminalFont } from "./look/fonts";
+import { terminalFont, zoomedSize } from "./look/fonts";
 import { closeMenu } from "./ui/menu";
 import { renderPaneLayout } from "./ui/pane-layout";
 import { SHELL_NAMES, showShellMenu } from "./ui/shell-menu";
@@ -64,8 +68,17 @@ export interface App {
   updateSettings(s: Settings): Promise<void>;
   reloadProjects(): Promise<void>;
   render(): void;
+  /** Ctrl+=/-/0 and Ctrl+wheel: changes the terminal font size (saved). */
+  zoom(dir: "in" | "out" | "reset"): void;
+  /** Ctrl+Alt+=: every split in the tab back to half and half. */
+  evenSplits(): void;
+  /** The pane's box (for overlays such as the find bar). */
+  paneEl(id: string): HTMLElement | undefined;
+  /** Types text into a pane, as if pasted. */
+  writeToPane(id: string, text: string): void;
   /** Hooks other modules plug into. */
   hooks: {
+    showFind?: () => void;
     showStart?: () => void;
     showPalette?: () => void;
     onProjectsChanged?: () => void;
@@ -101,6 +114,19 @@ export async function createApp(root: HTMLElement): Promise<App> {
     render();
   }
 
+  /** Background-tab dots. Only re-renders when a tab's dot changes. */
+  // Start-up output (before a shell's first prompt) and the prompt's own
+  // text arriving just after it don't count as activity.
+  const lastPrompt = new Map<string, number>();
+  function noteActivity(paneId: string, what: "output" | "prompt") {
+    const now = performance.now();
+    const seen = lastPrompt.get(paneId);
+    if (what === "prompt") lastPrompt.set(paneId, now);
+    if (seen === undefined || (what === "output" && now - seen < 400)) return;
+    const next = what === "output" ? noteOutput(ws, paneId) : notePrompt(ws, paneId);
+    if (next !== ws) setWs(next);
+  }
+
   function focusedPane(): Pane | undefined {
     const t = activeTab(ws);
     return t ? ws.panes[t.focusedPane] : undefined;
@@ -128,6 +154,7 @@ export async function createApp(root: HTMLElement): Promise<App> {
     parking.appendChild(el);
     const view = createTerminalView(body);
     view.setFont(terminalFont(settings, compact()));
+    view.onZoom((d) => app.zoom(d));
     app.hooks.onViewCreated?.(view);
 
     const rec: PaneRec = { el, header, body, notice, view, pty: null, resize: new ResizeObserver(() => fitPane(pane.id)) };
@@ -145,6 +172,8 @@ export async function createApp(root: HTMLElement): Promise<App> {
       void rec.pty?.write(s);
     });
     view.onCwd((cwd) => {
+      // The shells report their folder with every prompt.
+      noteActivity(pane.id, "prompt");
       if (ws.panes[pane.id]?.cwd !== cwd) setWs(setCwd(ws, pane.id, cwd));
     });
     view.onAppCommand(async (c) => {
@@ -179,7 +208,10 @@ export async function createApp(root: HTMLElement): Promise<App> {
           cwd: pane.cwd,
           cols: Math.max(cols, 20),
           rows: Math.max(rows, 5),
-          onData: (b) => rec.view.write(b),
+          onData: (b) => {
+            rec.view.write(b);
+            noteActivity(pane.id, "output");
+          },
           onHandle: (h) => (rec.pty = h),
         },
       );
@@ -197,6 +229,7 @@ export async function createApp(root: HTMLElement): Promise<App> {
   }
 
   async function respawn(id: string) {
+    lastPrompt.delete(id);
     const p = ws.panes[id];
     if (!p) return;
     const rec = recs.get(id);
@@ -379,7 +412,11 @@ export async function createApp(root: HTMLElement): Promise<App> {
         const rec = recs.get(id);
         if (rec) els.set(id, rec.el);
       }
-      renderPaneLayout(stage, t.layout, els, window.innerWidth);
+      const tabId = t.id;
+      renderPaneLayout(stage, t.layout, els, window.innerWidth, (path, ratio, done) => {
+        if (done) setWs(setSplitRatio(ws, tabId, path, ratio));
+        else visible.forEach((id) => fitPane(id));
+      });
     } else {
       stage.replaceChildren();
     }
@@ -426,6 +463,20 @@ export async function createApp(root: HTMLElement): Promise<App> {
     updateSettings,
     reloadProjects,
     render,
+    zoom: (dir) => {
+      const size = zoomedSize(settings.fontSize, dir);
+      if (size !== settings.fontSize) void updateSettings({ ...settings, fontSize: size });
+    },
+    paneEl: (id) => recs.get(id)?.el,
+    evenSplits: () => {
+      if (ws.activeTab) setWs(evenSplits(ws, ws.activeTab));
+    },
+    writeToPane: (id, text) => {
+      const rec = recs.get(id);
+      if (!rec) return;
+      rec.view.term.paste(text);
+      rec.view.focus();
+    },
     hooks: {},
     allViews: () => [...recs.values()].map((r) => r.view),
     replaceWorkspace: async (next) => {
