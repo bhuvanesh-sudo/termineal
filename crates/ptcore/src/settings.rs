@@ -68,6 +68,8 @@ pub struct Settings {
     pub line_spacing: LineSpacing,
     /// The accent-coloured `❯ project/folder` prompt in every shell.
     pub styled_prompt: bool,
+    /// Shows/hides the window from anywhere, e.g. "Ctrl+Backquote". Empty = off.
+    pub global_hotkey: String,
 }
 
 impl Default for Settings {
@@ -92,6 +94,7 @@ impl Default for Settings {
             font_size: 13,
             line_spacing: LineSpacing::Normal,
             styled_prompt: true,
+            global_hotkey: String::new(),
         }
     }
 }
@@ -103,6 +106,7 @@ impl Settings {
         self.font_size = self.font_size.clamp(10, 20);
         let font = self.terminal_font.trim();
         self.terminal_font = if font.is_empty() { DEFAULT_TERMINAL_FONT.into() } else { font.to_string() };
+        self.global_hotkey = self.global_hotkey.trim().to_string();
         self
     }
 }
@@ -230,6 +234,14 @@ mod tests {
         let s = load_settings(&p).value;
         assert_eq!(s.font_size, 10);
         assert_eq!(s.terminal_font, "Cascadia Code");
+    }
+
+    #[test]
+    fn global_hotkey_is_unbound_by_default() {
+        assert_eq!(Settings::default().global_hotkey, "");
+        let p = tmp().join("settings.json");
+        fs::write(&p, r#"{"globalHotkey":"  Ctrl+Alt+Backquote "}"#).unwrap();
+        assert_eq!(load_settings(&p).value.global_hotkey, "Ctrl+Alt+Backquote");
     }
 
     #[test]

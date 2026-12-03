@@ -11,6 +11,8 @@ export interface Project {
   kind: ProjectKind;
   color: string | null;
   lastOpened: number | null;
+  pinned?: boolean;
+  hidden?: boolean;
 }
 
 export type InputMode = "mouse" | "keys";
@@ -35,6 +37,8 @@ export interface Settings {
   fontSize: number;
   lineSpacing: LineSpacing;
   styledPrompt: boolean;
+  /** e.g. "Ctrl+Backquote"; empty means no global hotkey. */
+  globalHotkey: string;
 }
 
 export interface Shortcut {
@@ -49,6 +53,8 @@ export const backend = {
   projectsList: () => invoke<Project[]>("projects_list"),
   projectsTouch: (name: string) => invoke<void>("projects_touch", { name }),
   projectColorSet: (name: string, color: string | null) => invoke<void>("project_color_set", { name, color }),
+  projectPin: (name: string, on: boolean) => invoke<void>("project_pin", { name, on }),
+  projectHide: (name: string, on: boolean) => invoke<void>("project_hide", { name, on }),
   settingsGet: () => invoke<{ value: Settings; warning: string | null }>("settings_get"),
   settingsSet: (value: Settings) => invoke<void>("settings_set", { value }),
   configRead: (name: string) => invoke<string | null>("config_read", { name }),

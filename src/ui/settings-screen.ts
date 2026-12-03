@@ -4,12 +4,15 @@ import type { App } from "../app";
 import { backend, type Settings } from "../backend";
 import { DEFAULT_FONT, FONT_CHOICES } from "../look/fonts";
 import { toast } from "./toast";
+import { acceleratorFrom, prettyAccelerator } from "../input/accelerator";
+import { setGlobalHotkey } from "../input/global-hotkey";
 
 const IMAGE_FILTER = [{ name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp"] }];
 
 export function installSettings(app: App, refreshLook: () => Promise<void>): void {
   let el: HTMLElement | null = null;
   let customFontOpen = false;
+  let stopRecording: (() => void) | null = null;
 
   const save = async (patch: Partial<Settings>, look = false) => {
     await app.updateSettings({ ...app.settings(), ...patch });
@@ -17,12 +20,14 @@ export function installSettings(app: App, refreshLook: () => Promise<void>): voi
   };
 
   function close() {
+    stopRecording?.();
     el?.remove();
     el = null;
     window.removeEventListener("keydown", onKey, true);
     app.focusedView()?.focus();
   }
   function onKey(e: KeyboardEvent) {
+    if (stopRecording) return; // the hotkey recorder has the keyboard
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
@@ -107,6 +112,46 @@ export function installSettings(app: App, refreshLook: () => Promise<void>): voi
       b.textContent = label;
       b.addEventListener("click", fn);
       wrap.appendChild(b);
+    }
+    return wrap;
+  }
+
+  function hotkeyControl(): HTMLElement {
+    const acc = app.settings().globalHotkey;
+    const items: [string, () => void][] = [["Record…", () => record()]];
+    if (acc) items.push(["Clear", () => void apply("")]);
+    const wrap = buttons(prettyAccelerator(acc), items);
+    const value = wrap.querySelector<HTMLElement>(".set-value")!;
+
+    async function apply(next: string) {
+      if (await setGlobalHotkey(next)) await save({ globalHotkey: next });
+      render();
+    }
+    function record() {
+      stopRecording?.();
+      value.textContent = "Press the keys… (Esc cancels)";
+      value.classList.add("recording");
+      const onDown = (e: KeyboardEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
+          stopRecording?.();
+          render();
+          return;
+        }
+        const next = acceleratorFrom(e);
+        if (!next) {
+          if (!/^(Control|Alt|Shift|Meta|OS)/.test(e.code)) value.textContent = "Add Ctrl, Alt, Shift or Win (or use an F-key)";
+          return;
+        }
+        stopRecording?.();
+        void apply(next);
+      };
+      window.addEventListener("keydown", onDown, true);
+      stopRecording = () => {
+        window.removeEventListener("keydown", onDown, true);
+        stopRecording = null;
+      };
     }
     return wrap;
   }
@@ -222,6 +267,7 @@ export function installSettings(app: App, refreshLook: () => Promise<void>): voi
       row("Projects folder", buttons(s.projectsRoot ?? "Not chosen", [["Choose…", () => void chooseProjects()]])),
       row("Restore last session", toggle(s.restoreSession, (v) => void save({ restoreSession: v }))),
       row("Input mode", select(s.inputMode, [["mouse", "Mouse (buttons shown)"], ["keys", "Keys only"]], (v) => void save({ inputMode: v }))),
+      row("Show/hide hotkey", hotkeyControl(), "Works from any app. Off until you set one."),
     );
   }
 

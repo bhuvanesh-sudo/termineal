@@ -7,6 +7,9 @@ import { installPalette } from "./ui/palette";
 import { installLook } from "./look/theme";
 import { firstRun, installSettings } from "./ui/settings-screen";
 import { installSessionSaving, restoreLastSession } from "./session-sync";
+import { installFindBar } from "./ui/find-bar";
+import { installDrop } from "./term/drop-install";
+import { installGlobalHotkey } from "./input/global-hotkey";
 
 async function boot() {
   const app = await createApp(document.getElementById("app")!);
@@ -14,6 +17,9 @@ async function boot() {
   await look.refresh();
   installPalette(app);
   installSettings(app, look.refresh);
+  installFindBar(app);
+  installDrop(app);
+  void installGlobalHotkey(app).catch(() => {});
   await installInput(app);
   await firstRun(app, look.refresh);
   await restoreLastSession(app);
