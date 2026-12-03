@@ -43,6 +43,32 @@ function global:__pt_label {
   if ($h -and $loc.StartsWith($h, [StringComparison]::OrdinalIgnoreCase)) { return '~' + $loc.Substring($h.Length).Replace('\', '/') }
   return $loc
 }
+# Current git branch, read from .git/HEAD (no git process, so the prompt stays fast).
+function global:__pt_branch {
+  $d = $PWD.ProviderPath
+  while ($d) {
+    $g = Join-Path $d '.git'
+    $head = $null
+    if (Test-Path -LiteralPath (Join-Path $g 'HEAD') -PathType Leaf) { $head = [IO.File]::ReadAllText((Join-Path $g 'HEAD')) }
+    elseif (Test-Path -LiteralPath $g -PathType Leaf) {
+      $line = [IO.File]::ReadAllText($g).Trim()
+      if ($line -like 'gitdir:*') {
+        $gd = $line.Substring(7).Trim()
+        if (-not [IO.Path]::IsPathRooted($gd)) { $gd = Join-Path $d $gd }
+        if (Test-Path -LiteralPath (Join-Path $gd 'HEAD')) { $head = [IO.File]::ReadAllText((Join-Path $gd 'HEAD')) }
+      }
+    }
+    if ($head) {
+      $head = $head.Trim()
+      if ($head -like 'ref: refs/heads/*') { return $head.Substring(16) }
+      return $head.Substring(0, [Math]::Min(7, $head.Length))
+    }
+    $p = Split-Path -Parent $d
+    if ($p -eq $d) { break }
+    $d = $p
+  }
+  return ''
+}
 $global:__pt_orig_prompt = $function:prompt
 function global:prompt {
   $loc = $PWD.ProviderPath
@@ -55,7 +81,9 @@ function global:prompt {
   if ($env:PT_PROMPT -eq '1') {
     # Colour 99 is set to the app's accent colour by the terminal.
     $venv = if ($env:VIRTUAL_ENV) { "$e[32m($(Split-Path -Leaf $env:VIRTUAL_ENV))$e[0m " } else { '' }
-    return $osc + $venv + "$e[38;5;99m$([char]0x276F) $(__pt_label)$e[0m "
+    $b = __pt_branch
+    $branch = if ($b) { " $e[90m($b)$e[0m" } else { '' }
+    return $osc + $venv + "$e[38;5;99m$([char]0x276F) $(__pt_label)$e[0m$branch "
   }
   return $osc + (& $global:__pt_orig_prompt)
 }
@@ -88,6 +116,25 @@ __pt_label() {
   elif [ -n "$HOME" ] && [ "${PWD#"$HOME"}" != "$PWD" ]; then printf '~%s\n' "${PWD#"$HOME"}"
   else printf '%s\n' "$PWD"; fi
 }
+# Current git branch, read from .git/HEAD (no git process, so the prompt stays fast).
+__pt_branch() {
+  local d=$PWD head= g
+  while [ -n "$d" ]; do
+    if [ -f "$d/.git/HEAD" ]; then head=$(<"$d/.git/HEAD")
+    elif [ -f "$d/.git" ]; then
+      g=$(<"$d/.git"); g=${g#gitdir: }; g=${g%%[[:space:]]}
+      case "$g" in /*|?:*) ;; *) g="$d/$g" ;; esac
+      [ -f "$g/HEAD" ] && head=$(<"$g/HEAD")
+    fi
+    if [ -n "$head" ]; then
+      head=${head%%[[:space:]]}
+      case "$head" in "ref: refs/heads/"*) printf '%s\n' "${head#ref: refs/heads/}" ;; *) printf '%s\n' "${head:0:7}" ;; esac
+      return
+    fi
+    [ "$d" = / ] && break
+    d=${d%/*}; [ -z "$d" ] && d=/
+  done
+}
 __pt_prompt() {
   local s=$?
   printf '\033]9;9;"%s"\007' "$(cygpath -w "$PWD" 2>/dev/null || echo "$PWD")"
@@ -101,7 +148,12 @@ __pt_prompt() {
     __PT_LABEL=$(__pt_label)
     __PT_VENV=${VIRTUAL_ENV:+(${VIRTUAL_ENV##*/}) }
     # Colour 99 is set to the app's accent colour by the terminal.
-    PS1='\[\e[32m\]${__PT_VENV}\[\e[38;5;99m\]❯ ${__PT_LABEL}\[\e[0m\] '
+    __PT_BRANCH=$(__pt_branch)
+    if [ -n "$__PT_BRANCH" ]; then
+      PS1='\[\e[32m\]${__PT_VENV}\[\e[38;5;99m\]❯ ${__PT_LABEL}\[\e[0m\] \[\e[90m\](${__PT_BRANCH})\[\e[0m\] '
+    else
+      PS1='\[\e[32m\]${__PT_VENV}\[\e[38;5;99m\]❯ ${__PT_LABEL}\[\e[0m\] '
+    fi
   fi
   return $s
 }
@@ -208,5 +260,50 @@ mod tests {
         assert_eq!(run(&sub), "leg-rag/backend");
         assert_eq!(run(&base.join("Projects")), "Projects");
         assert_eq!(run(&base.join("shell")), "~/shell");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn bash_branch_is_read_from_the_repo() {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let base = std::env::temp_dir().join(format!("ptcore-branch-{n}"));
+        let repo = base.join("repo");
+        fs::create_dir_all(repo.join(".git")).unwrap();
+        fs::create_dir_all(repo.join("src").join("deep")).unwrap();
+        fs::write(repo.join(".git").join("HEAD"), "ref: refs/heads/feature/login\n").unwrap();
+        let detached = base.join("detached");
+        fs::create_dir_all(detached.join(".git")).unwrap();
+        fs::write(detached.join(".git").join("HEAD"), "a41c9e2b7f0b1132d55e80aaaa\n").unwrap();
+        let wt = base.join("worktree");
+        fs::create_dir_all(&wt).unwrap();
+        let wt_git = base.join("wtgit");
+        fs::create_dir_all(&wt_git).unwrap();
+        fs::write(wt_git.join("HEAD"), "ref: refs/heads/hotfix\n").unwrap();
+        fs::write(wt.join(".git"), format!("gitdir: {}\n", wt_git.display())).unwrap();
+        let none = base.join("plain");
+        fs::create_dir_all(&none).unwrap();
+        let sc = write_shell_scripts(&base.join("shell"), &default_shortcuts()).unwrap();
+        let branch = |cwd: &std::path::Path| {
+            let out = std::process::Command::new("bash")
+                .arg("-c")
+                .arg(format!("source '{}' >/dev/null 2>&1; cd '{}' && __pt_branch", sc.sh.display(), cwd.display()))
+                .output()
+                .unwrap();
+            String::from_utf8_lossy(&out.stdout).trim().to_string()
+        };
+        assert_eq!(branch(&repo), "feature/login");
+        assert_eq!(branch(&repo.join("src").join("deep")), "feature/login");
+        assert_eq!(branch(&detached), "a41c9e2");
+        assert_eq!(branch(&wt), "hotfix");
+        assert_eq!(branch(&none), "");
+    }
+
+    #[test]
+    fn prompts_show_the_branch() {
+        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let sc = write_shell_scripts(&std::env::temp_dir().join(format!("ptcore-br-{n}")).join("shell"), &default_shortcuts()).unwrap();
+        let ps = fs::read_to_string(&sc.ps1).unwrap();
+        assert!(ps.contains("function global:__pt_branch") && ps.contains("$b = __pt_branch") && ps.contains("$e[90m($b)"), "{ps}");
+        assert!(fs::read_to_string(&sc.sh).unwrap().contains("__PT_BRANCH=$(__pt_branch)"));
     }
 }
