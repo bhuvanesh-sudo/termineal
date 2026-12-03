@@ -2,7 +2,7 @@
 
 use crate::jsonfile::{load_json_or_default, save_json_atomic, Loaded};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::path::Path;
 
@@ -15,11 +15,33 @@ pub struct AppState {
     /// Project colours, as lowercase "#rrggbb".
     pub colors: HashMap<String, String>,
     pub run_overrides: HashMap<String, String>,
+    /// Shown first on the start screen.
+    pub pinned: BTreeSet<String>,
+    /// Left out of the start screen list (still found by searching).
+    pub hidden: BTreeSet<String>,
 }
 
 impl AppState {
     pub fn touch_recent(&mut self, name: &str, now_ms: i64) {
         self.recents.insert(name.to_lowercase(), now_ms);
+    }
+
+    pub fn set_pinned(&mut self, name: &str, on: bool) {
+        let key = name.to_lowercase();
+        if on {
+            self.pinned.insert(key);
+        } else {
+            self.pinned.remove(&key);
+        }
+    }
+
+    pub fn set_hidden(&mut self, name: &str, on: bool) {
+        let key = name.to_lowercase();
+        if on {
+            self.hidden.insert(key);
+        } else {
+            self.hidden.remove(&key);
+        }
     }
 
     pub fn set_color(&mut self, name: &str, color: Option<&str>) -> Result<(), String> {

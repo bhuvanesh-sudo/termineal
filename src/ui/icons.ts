@@ -15,4 +15,8 @@ export const icons = {
   prompt: svg('<path d="M3 5h18v14H3zM7 10l3 2-3 2"/>'),
   split: svg('<path d="M3 4h18v16H3zM12 4v16"/>'),
   folder: svg('<path d="M3 7h6l2 2h10v10H3z"/>'),
+  pin: svg('<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>'),
+  search: svg('<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'),
+  up: svg('<path d="M6 15l6-6 6 6"/>'),
+  down: svg('<path d="M6 9l6 6 6-6"/>'),
 };

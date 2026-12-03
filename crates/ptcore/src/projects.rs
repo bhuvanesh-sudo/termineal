@@ -21,6 +21,8 @@ pub struct Project {
     pub kind: ProjectKind,
     pub color: Option<String>,
     pub last_opened: Option<i64>,
+    pub pinned: bool,
+    pub hidden: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -72,15 +74,17 @@ pub fn scan_projects(root: &Path, st: &AppState) -> Result<Vec<Project>, Project
                 kind: detect_kind(&path),
                 color: st.colors.get(&key).cloned(),
                 last_opened: st.recents.get(&key).copied(),
+                pinned: st.pinned.contains(&key),
+                hidden: st.hidden.contains(&key),
                 name,
                 path,
             })
         })
         .collect();
     projects.sort_by(|a, b| {
-        b.last_opened
-            .unwrap_or(i64::MIN)
-            .cmp(&a.last_opened.unwrap_or(i64::MIN))
+        b.pinned
+            .cmp(&a.pinned)
+            .then_with(|| b.last_opened.unwrap_or(i64::MIN).cmp(&a.last_opened.unwrap_or(i64::MIN)))
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
     });
     Ok(projects)
@@ -159,5 +163,26 @@ mod tests {
         assert_eq!(st.colors.get("x").map(String::as_str), Some("#12ab9f"));
         st.set_color("x", None).unwrap();
         assert!(st.colors.is_empty());
+    }
+
+    #[test]
+    fn pinned_come_first_and_hidden_are_marked() {
+        let root = tmp();
+        for n in ["alpha", "beta", "gamma", "delta"] {
+            fs::create_dir_all(root.join(n)).unwrap();
+        }
+        let mut st = AppState::default();
+        st.touch_recent("alpha", 300);
+        st.touch_recent("beta", 200);
+        st.set_pinned("Gamma", true);
+        st.set_hidden("beta", true);
+        let p = scan_projects(&root, &st).unwrap();
+        let names: Vec<_> = p.iter().map(|x| x.name.as_str()).collect();
+        assert_eq!(names, ["gamma", "alpha", "beta", "delta"]);
+        assert!(p[0].pinned && !p[0].hidden);
+        assert!(p.iter().find(|x| x.name == "beta").unwrap().hidden);
+        st.set_pinned("gamma", false);
+        st.set_hidden("beta", false);
+        assert!(st.pinned.is_empty() && st.hidden.is_empty());
     }
 }

@@ -33,14 +33,16 @@ export function buildItems(
   activeProject: Project | null | undefined,
 ): PaletteItem[] {
   const items: PaletteItem[] = [{ kind: "projects-root", label: "Projects folder", project: null }];
-  projects.forEach((p, i) => items.push({ kind: "project", label: p.name, project: p, hotkey: i < 9 ? String(i + 1) : undefined }));
+  const q = query.trim();
+  // Hidden projects are only left out of the list; a search still finds them.
+  const listed = q ? projects : projects.filter((p) => !p.hidden);
+  listed.forEach((p, i) => items.push({ kind: "project", label: p.name, project: p, hotkey: i < 9 ? String(i + 1) : undefined }));
   if (activeProject !== undefined) {
     const where = activeProject?.name ?? "Projects";
     for (const shell of ["powerShell", "gitBash", "cmd"] as ShellKind[]) {
       items.push({ kind: "new-terminal", label: `New terminal: ${SHELL_LABEL[shell]} in ${where}`, project: activeProject, shell });
     }
   }
-  const q = query.trim();
   if (!q) {
     items.push({ kind: "settings", label: "Settings" });
     return items;

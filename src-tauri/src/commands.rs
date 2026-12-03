@@ -105,6 +105,22 @@ pub fn project_color_set(ctx: State<'_, AppCtx>, name: String, color: Option<Str
     save_state(&ctx.paths.state(), &state).map_err(|e| e.to_string())
 }
 
+/// Pins a project to the top of the start screen, or unpins it.
+#[tauri::command]
+pub fn project_pin(ctx: State<'_, AppCtx>, name: String, on: bool) -> Result<(), String> {
+    let mut state = load_state(&ctx.paths.state()).value;
+    state.set_pinned(&name, on);
+    save_state(&ctx.paths.state(), &state).map_err(|e| e.to_string())
+}
+
+/// Hides a project from the start screen list (it can still be searched), or shows it again.
+#[tauri::command]
+pub fn project_hide(ctx: State<'_, AppCtx>, name: String, on: bool) -> Result<(), String> {
+    let mut state = load_state(&ctx.paths.state()).value;
+    state.set_hidden(&name, on);
+    save_state(&ctx.paths.state(), &state).map_err(|e| e.to_string())
+}
+
 /// Current settings. Load problems are reported once through `app_warnings`.
 #[tauri::command]
 pub fn settings_get(ctx: State<'_, AppCtx>) -> Loaded<Settings> {

@@ -57,3 +57,16 @@ test("shortcuts searchable", () => {
   expect(items[0]).toMatchObject({ kind: "shortcut", label: "killport: End whatever is listening on a port" });
   expect(buildItems("zzzz", projects, defaults, emptyWorkspace(), undefined)).toEqual([]);
 });
+
+test("hidden projects stay out of the list but can still be searched", () => {
+  const ps = [
+    { name: "leg-rag", path: "C:\\P\\leg-rag", kind: "python" as const, color: null, lastOpened: 2, pinned: true, hidden: false },
+    { name: "old-site", path: "C:\\P\\old-site", kind: "js" as const, color: null, lastOpened: 1, pinned: false, hidden: true },
+    { name: "portfolio", path: "C:\\P\\portfolio", kind: "js" as const, color: null, lastOpened: null, pinned: false, hidden: false },
+  ];
+  const list = buildItems("", ps, [], emptyWorkspace(), undefined).filter((i) => i.kind === "project");
+  expect(list.map((i) => i.label)).toEqual(["leg-rag", "portfolio"]);
+  expect(list.map((i) => i.hotkey)).toEqual(["1", "2"]);
+  const found = buildItems("old", ps, [], emptyWorkspace(), undefined).filter((i) => i.kind === "project");
+  expect(found.map((i) => i.label)).toEqual(["old-site"]);
+});

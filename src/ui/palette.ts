@@ -134,9 +134,16 @@ export function installPalette(app: App): void {
     const label = document.createElement("span");
     label.className = "pal-label";
     label.textContent = item.label;
+    if (item.project?.pinned) {
+      const pin = document.createElement("span");
+      pin.className = "pal-pin";
+      pin.innerHTML = icons.pin;
+      pin.title = "Pinned";
+      label.append(pin);
+    }
     const detail = document.createElement("span");
     detail.className = "pal-detail";
-    if (item.kind === "project") detail.textContent = relativeTime(item.project?.lastOpened ?? null, Date.now());
+    if (item.kind === "project") detail.textContent = item.project?.hidden ? "hidden" : relativeTime(item.project?.lastOpened ?? null, Date.now());
     row.append(lead, label, detail);
     row.addEventListener("mousemove", () => {
       if (selected !== i) {
@@ -147,21 +154,31 @@ export function installPalette(app: App): void {
     row.addEventListener("click", (e) => void activate(item, e.shiftKey));
     row.addEventListener("contextmenu", (e) => {
       e.preventDefault();
-      if (item.kind !== "project" || !item.project) return;
-      const p = item.project;
-      popupOpen = true;
-      showMenu(
-        row,
-        [
-          { label: "Open in…", action: () => pickShell(item, row) },
-          { label: "Open in VS Code", action: () => void backend.openVsCode(p.path).catch((err) => toast(String(err))) },
-          { label: "Set colour…", action: () => pickColor(item, row) },
-          { label: "Clear colour", action: () => void backend.projectColorSet(p.name, null).then(() => app.reloadProjects()) },
-        ],
-        { onClose: () => (popupOpen = false) },
-      );
+      projectMenu(item, row);
     });
     return row;
+  }
+
+  /** Right-click, Shift+F10 or the menu key on a project. */
+  function projectMenu(item: PaletteItem, row: HTMLElement) {
+    if (item.kind !== "project" || !item.project) return;
+    const p = item.project;
+    const update = (op: Promise<void>) => void op.then(() => app.reloadProjects()).catch((err) => toast(String(err)));
+    popupOpen = true;
+    showMenu(
+      row,
+      [
+        { label: "Open in…", action: () => pickShell(item, row) },
+        { label: "Open in VS Code", action: () => void backend.openVsCode(p.path).catch((err) => toast(String(err))) },
+        { label: "", divider: true },
+        { label: p.pinned ? "Unpin" : "Pin to top", icon: icons.pin, action: () => update(backend.projectPin(p.name, !p.pinned)) },
+        { label: p.hidden ? "Show in list" : "Hide from list", hint: p.hidden ? undefined : "still searchable", action: () => update(backend.projectHide(p.name, !p.hidden)) },
+        { label: "", divider: true },
+        { label: "Set colour…", action: () => pickColor(item, row) },
+        { label: "Clear colour", action: () => update(backend.projectColorSet(p.name, null)) },
+      ],
+      { onClose: () => (popupOpen = false) },
+    );
   }
 
   function paintSelection() {
@@ -271,6 +288,9 @@ export function installPalette(app: App): void {
     } else if (e.ctrlKey && e.key.toLowerCase() === "i") {
       e.preventDefault();
       if (item && row()) pickColor(item, row()!);
+    } else if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+      e.preventDefault();
+      if (item && row()) projectMenu(item, row()!);
     } else if (e.key === "Escape") {
       e.preventDefault();
       if (mode === "palette" || activeTab(app.ws())) close();
