@@ -61,22 +61,56 @@ function statsOf(canvas: HTMLCanvasElement): WallpaperStats {
   return { avg: rgbToHex(sr / n, sg / n, sb / n), avgLuminance: sl / n, p10: avgOf(px.slice(0, tenth)), p90: avgOf(px.slice(n - tenth)) };
 }
 
+/** Where to draw an image so it covers a box without stretching, centred.
+ * `pad` extends it past every edge so a blur has real pixels to sample
+ * there (otherwise the edges fade). */
+export function coverRect(imgW: number, imgH: number, boxW: number, boxH: number, pad: number): { x: number; y: number; w: number; h: number } {
+  const scale = Math.max((boxW + 2 * pad) / imgW, (boxH + 2 * pad) / imgH);
+  const w = imgW * scale;
+  const h = imgH * scale;
+  return { x: (boxW - w) / 2, y: (boxH - h) / 2, w, h };
+}
+
+/** The window's top-left corner within its monitor, in CSS pixels. */
+export function placement(windowPhysical: { x: number; y: number }, monitor: { x: number; y: number; scale: number }): { x: number; y: number } {
+  return {
+    x: Math.round((windowPhysical.x - monitor.x) / monitor.scale),
+    y: Math.round((windowPhysical.y - monitor.y) / monitor.scale),
+  };
+}
+
+const MAX_RENDER_SIDE = 3840;
+
+/** Canvas size for a screen of `w`×`h` CSS px: sharp on high-DPI screens, capped for memory. */
+export function renderSize(w: number, h: number, dpr: number): { w: number; h: number } {
+  const k = Math.min(dpr, MAX_RENDER_SIDE / Math.max(w, h));
+  return { w: Math.round(w * k), h: Math.round(h * k) };
+}
+
 /** 100% blur = 40 px. */
 export function blurPx(blurPct: number): number {
   return Math.round(Math.max(0, Math.min(100, blurPct)) * 0.4);
 }
 
+/**
+ * Renders the wallpaper once, sized to the whole screen (`screenW`×`screenH`
+ * CSS px). The window then shows the part behind it, so resizing or
+ * maximising never re-crops, re-scales or redraws anything. Stats describe the
+ * whole picture, so the light/dark choice doesn't change as the window moves.
+ */
 export async function prepareWallpaper(
   src: string | null,
   blurPct: number,
-  w: number,
-  h: number,
+  screenW: number,
+  screenH: number,
 ): Promise<{ url: string; stats: WallpaperStats; image: ImageData }> {
+  const size = renderSize(screenW, screenH, window.devicePixelRatio || 1);
+  const k = size.w / screenW; // canvas pixels per CSS pixel
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(w));
-  canvas.height = Math.max(1, Math.round(h));
+  canvas.width = Math.max(1, size.w);
+  canvas.height = Math.max(1, size.h);
   const ctx = canvas.getContext("2d")!;
-  const blur = blurPx(blurPct);
+  const blur = blurPx(blurPct) * k;
   let img: HTMLImageElement | null = null;
   if (src) {
     try {
@@ -87,11 +121,8 @@ export async function prepareWallpaper(
   }
   if (blur > 0) ctx.filter = `blur(${blur}px)`;
   if (img) {
-    // Cover the window; draw a little larger when blurring so edges stay solid.
-    const scale = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
-    const dw = img.naturalWidth * scale + blur * 4;
-    const dh = img.naturalHeight * scale + blur * 4;
-    ctx.drawImage(img, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+    const r = coverRect(img.naturalWidth, img.naturalHeight, canvas.width, canvas.height, blur * 2);
+    ctx.drawImage(img, r.x, r.y, r.w, r.h);
   } else {
     drawDefault(ctx, canvas.width, canvas.height);
   }
