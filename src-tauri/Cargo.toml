@@ -18,4 +18,6 @@ ptcore = { path = "../crates/ptcore" }
 portable-pty = "0.9"
 notify = "8"
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-global-shortcut = "2"
 tauri-plugin-dialog = "2"

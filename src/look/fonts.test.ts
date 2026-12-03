@@ -27,3 +27,11 @@ test("line spacing", () => {
 test("the dropdown offers the built-in and Windows fonts", () => {
   expect(FONT_CHOICES).toEqual(["JetBrains Mono", "Cascadia Code", "Cascadia Mono", "Consolas"]);
 });
+
+test("zoom steps one px at a time within 10-20; reset goes back to 13", async () => {
+  const { zoomedSize } = await import("./fonts");
+  expect(zoomedSize(13, "in")).toBe(14);
+  expect(zoomedSize(20, "in")).toBe(20);
+  expect(zoomedSize(10, "out")).toBe(10);
+  expect(zoomedSize(17, "reset")).toBe(13);
+});

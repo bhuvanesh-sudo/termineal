@@ -16,6 +16,11 @@ export type Action =
   | "toggleMode"
   | "openSettings"
   | "renameTab"
+  | "find"
+  | "zoomIn"
+  | "zoomOut"
+  | "zoomReset"
+  | "evenSplits"
   | `jumpTab${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
 
 export interface Combo {
@@ -48,6 +53,11 @@ export const DEFAULT_BINDINGS: Record<Action, string> = {
   toggleMode: "F1",
   openSettings: "Ctrl+,",
   renameTab: "F2",
+  find: "Ctrl+F",
+  zoomIn: "Ctrl+=",
+  zoomOut: "Ctrl+-",
+  zoomReset: "Ctrl+0",
+  evenSplits: "Ctrl+Alt+=",
   jumpTab1: "Ctrl+1",
   jumpTab2: "Ctrl+2",
   jumpTab3: "Ctrl+3",

@@ -11,6 +11,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(pty::PtyManager::new())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
@@ -31,6 +33,8 @@ pub fn run() {
             commands::projects_list,
             commands::projects_touch,
             commands::project_color_set,
+            commands::project_pin,
+            commands::project_hide,
             commands::settings_get,
             commands::settings_set,
             commands::config_read,

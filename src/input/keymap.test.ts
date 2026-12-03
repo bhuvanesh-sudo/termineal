@@ -45,3 +45,12 @@ test("parseCombo", () => {
   expect(parseCombo("Ctrl+")).toBeNull();
   expect(parseCombo("Ctrl+Banana+")).toBeNull();
 });
+
+test("find, zoom and even-splits keys", () => {
+  const b = loadBindings(null).bindings;
+  expect(matchAction(k({ ctrl: true, key: "f" }), b)).toBe("find");
+  expect(matchAction(k({ ctrl: true, key: "=" }), b)).toBe("zoomIn");
+  expect(matchAction(k({ ctrl: true, key: "-" }), b)).toBe("zoomOut");
+  expect(matchAction(k({ ctrl: true, key: "0" }), b)).toBe("zoomReset");
+  expect(matchAction(k({ ctrl: true, alt: true, key: "=" }), b)).toBe("evenSplits");
+});

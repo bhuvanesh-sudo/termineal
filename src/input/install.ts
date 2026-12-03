@@ -50,6 +50,16 @@ export async function installInput(app: App): Promise<void> {
         return app.hooks.showSettings?.();
       case "renameTab":
         return app.startRename();
+      case "find":
+        return app.hooks.showFind?.();
+      case "zoomIn":
+        return app.zoom("in");
+      case "zoomOut":
+        return app.zoom("out");
+      case "zoomReset":
+        return app.zoom("reset");
+      case "evenSplits":
+        return app.evenSplits();
       default:
         return app.focusTab(Number(a.slice("jumpTab".length)));
     }

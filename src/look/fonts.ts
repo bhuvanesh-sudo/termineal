@@ -23,3 +23,11 @@ export function terminalFont(s: FontSettings, compact: boolean): { fontFamily: s
     lineHeight: LINE_HEIGHT[s.lineSpacing] ?? LINE_HEIGHT.normal,
   };
 }
+
+export const DEFAULT_FONT_SIZE = 13;
+
+/** One px per step, kept within the settings' 10–20 range. */
+export function zoomedSize(current: number, dir: "in" | "out" | "reset"): number {
+  if (dir === "reset") return DEFAULT_FONT_SIZE;
+  return Math.min(20, Math.max(10, current + (dir === "in" ? 1 : -1)));
+}
