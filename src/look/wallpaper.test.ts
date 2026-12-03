@@ -9,32 +9,28 @@ test("blur percent maps to pixels, 100% = 40px, clamped", () => {
   expect(blurPx(-5)).toBe(0);
 });
 
-import { coverRect, placement, renderSize } from "./wallpaper";
+import { blurForRender, coverRect, renderBox } from "./wallpaper";
 
-test("the picture covers the whole screen without stretching, with extra edge when blurred", () => {
-  const r = coverRect(4000, 2000, 1920, 1080, 0);
-  expect(r.w / r.h).toBeCloseTo(2, 5); // aspect kept
-  expect(r.h).toBeCloseTo(1080, 5); // fills the height
-  expect(r.x).toBeCloseTo((1920 - 2160) / 2, 5); // centred
-  const b = coverRect(4000, 2000, 1920, 1080, 30);
+test("a blurred edge still has picture to sample, so it doesn't fade", () => {
+  const b = coverRect(4000, 2000, 1920, 960, 30);
   expect(b.x).toBeLessThanOrEqual(-30);
   expect(b.y).toBeLessThanOrEqual(-30);
   expect(b.x + b.w).toBeGreaterThanOrEqual(1920 + 30);
-  expect(b.y + b.h).toBeGreaterThanOrEqual(1080 + 30);
-  expect(b.w / b.h).toBeCloseTo(2, 5);
+  expect(b.y + b.h).toBeGreaterThanOrEqual(960 + 30);
+  expect(b.w / b.h).toBeCloseTo(2, 5); // never stretched
 });
 
-test("the window shows the part of the picture behind it", () => {
-  // window at physical (500, 300) on a monitor at (0, 0) with 125% scaling
-  expect(placement({ x: 500, y: 300 }, { x: 0, y: 0, scale: 1.25 })).toEqual({ x: 400, y: 240 });
-  // second monitor to the right; maximised windows sit slightly off the edge
-  expect(placement({ x: 1912, y: -8 }, { x: 1920, y: 0, scale: 1 })).toEqual({ x: -8, y: -8 });
+test("the picture is rendered once in its own proportions, not the window's", () => {
+  expect(renderBox(6000, 4000, true)).toEqual({ w: 1920, h: 1280 }); // blurred: detail isn't needed
+  expect(renderBox(6000, 4000, false)).toEqual({ w: 3840, h: 2560 }); // sharp: keep detail
+  expect(renderBox(1280, 720, true)).toEqual({ w: 1280, h: 720 }); // never upscaled
+  expect(renderBox(1080, 1920, true)).toEqual({ w: 1080, h: 1920 }); // portrait kept
 });
 
-test("render size follows the screen and pixel density, capped for memory", () => {
-  expect(renderSize(1920, 1080, 1)).toEqual({ w: 1920, h: 1080 });
-  expect(renderSize(1536, 864, 1.25)).toEqual({ w: 1920, h: 1080 });
-  const big = renderSize(2560, 1440, 2); // 5120 wide → capped
-  expect(big.w).toBe(3840);
-  expect(big.h).toBe(2160);
+test("blur is set relative to the picture, so it looks the same at every window size", () => {
+  // 100% = 40 px on a 1920-wide render; half-size render gets half the radius
+  expect(blurForRender(100, 1920)).toBe(40);
+  expect(blurForRender(100, 960)).toBe(20);
+  expect(blurForRender(50, 3840)).toBe(40);
+  expect(blurForRender(0, 1920)).toBe(0);
 });

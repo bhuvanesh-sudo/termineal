@@ -5,8 +5,7 @@ import type { TerminalView } from "../term/terminal-view";
 import { extractAccent } from "./accent";
 import { ANSI_DARK, ANSI_LIGHT, withAccentSlot } from "./ansi";
 import { blend, effectivePanelAlpha, ensureContrast, FG, hexToRgb, MIN_CONTRAST, onWallpaperInk, PANEL, pickTheme, type Theme, type WallpaperStats } from "./color";
-import { currentMonitor, getCurrentWindow } from "@tauri-apps/api/window";
-import { placement, prepareWallpaper } from "./wallpaper";
+import { prepareWallpaper } from "./wallpaper";
 
 interface Look {
   theme: Theme;
@@ -62,42 +61,14 @@ export function applyLook(settings: Settings, stats: WallpaperStats, image: Imag
   return { theme, accent };
 }
 
-interface ScreenInfo {
-  /** Screen size in CSS px. */
-  w: number;
-  h: number;
-  /** The window's top-left corner on that screen, in CSS px. */
-  at: { x: number; y: number };
-}
-
-async function screenInfo(): Promise<ScreenInfo> {
-  try {
-    const [mon, pos] = await Promise.all([currentMonitor(), getCurrentWindow().innerPosition()]);
-    if (mon) {
-      const scale = mon.scaleFactor;
-      return {
-        w: Math.round(mon.size.width / scale),
-        h: Math.round(mon.size.height / scale),
-        at: placement(pos, { x: mon.position.x, y: mon.position.y, scale }),
-      };
-    }
-  } catch {
-    // Not running in Tauri (e.g. a browser preview): use the DOM's view.
-  }
-  return { w: screen.width, h: screen.height, at: { x: window.screenX, y: window.screenY } };
-}
-
 export function installLook(app: App): { refresh: () => Promise<void> } {
   const el = document.querySelector<HTMLElement>(".wallpaper")!;
   let last: { stats: WallpaperStats; image: ImageData } | null = null;
-  let rendered: { w: number; h: number } | null = null;
   let running: Promise<void> | null = null;
   let again = false;
 
-  function position(info: ScreenInfo) {
-    el.style.backgroundPosition = `${-info.at.x}px ${-info.at.y}px`;
-  }
-
+  // Only a new picture or blur setting redraws. Resizing the window just
+  // lets CSS scale the finished picture (`cover`), so it's seamless.
   async function refresh() {
     if (running) {
       again = true;
@@ -107,13 +78,8 @@ export function installLook(app: App): { refresh: () => Promise<void> } {
       do {
         again = false;
         const s = app.settings();
-        const info = await screenInfo();
-        const { url, stats, image } = await prepareWallpaper(s.wallpaper, s.wallpaperBlur, info.w, info.h);
-        // The picture is screen-sized; the window shows the part behind it.
-        el.style.background = `url(${url}) no-repeat`;
-        el.style.backgroundSize = `${info.w}px ${info.h}px`;
-        position(info);
-        rendered = { w: info.w, h: info.h };
+        const { url, stats, image } = await prepareWallpaper(s.wallpaper, s.wallpaperBlur);
+        el.style.background = `center / cover no-repeat url(${url})`;
         last = { stats, image };
         applyLook(s, stats, image, app.allViews());
       } while (again);
@@ -123,29 +89,6 @@ export function installLook(app: App): { refresh: () => Promise<void> } {
     } finally {
       running = null;
     }
-  }
-
-  // Moving or resizing only slides the picture (cheap); moving to a screen
-  // of a different size re-renders it.
-  let queued = false;
-  function follow() {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(async () => {
-      queued = false;
-      const info = await screenInfo();
-      if (!rendered || info.w !== rendered.w || info.h !== rendered.h) void refresh();
-      else position(info);
-    });
-  }
-  window.addEventListener("resize", follow);
-  try {
-    const win = getCurrentWindow();
-    void win.onMoved(follow);
-    void win.onResized(follow);
-    void win.onScaleChanged(() => void refresh());
-  } catch {
-    // Browser preview: the DOM resize event is enough.
   }
 
   const prev = app.hooks.onViewCreated;

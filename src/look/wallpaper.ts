@@ -71,20 +71,22 @@ export function coverRect(imgW: number, imgH: number, boxW: number, boxH: number
   return { x: (boxW - w) / 2, y: (boxH - h) / 2, w, h };
 }
 
-/** The window's top-left corner within its monitor, in CSS pixels. */
-export function placement(windowPhysical: { x: number; y: number }, monitor: { x: number; y: number; scale: number }): { x: number; y: number } {
-  return {
-    x: Math.round((windowPhysical.x - monitor.x) / monitor.scale),
-    y: Math.round((windowPhysical.y - monitor.y) / monitor.scale),
-  };
+/** Largest side of the one rendered copy: blur hides fine detail, so blurred
+ * copies can be smaller (faster, less memory). Never upscaled. */
+const MAX_SIDE_BLURRED = 1920;
+const MAX_SIDE_SHARP = 3840;
+
+/** Size of the single rendered copy, in the picture's own proportions. */
+export function renderBox(imgW: number, imgH: number, blurred: boolean): { w: number; h: number } {
+  const k = Math.min(1, (blurred ? MAX_SIDE_BLURRED : MAX_SIDE_SHARP) / Math.max(imgW, imgH));
+  return { w: Math.round(imgW * k), h: Math.round(imgH * k) };
 }
 
-const MAX_RENDER_SIDE = 3840;
-
-/** Canvas size for a screen of `w`×`h` CSS px: sharp on high-DPI screens, capped for memory. */
-export function renderSize(w: number, h: number, dpr: number): { w: number; h: number } {
-  const k = Math.min(dpr, MAX_RENDER_SIDE / Math.max(w, h));
-  return { w: Math.round(w * k), h: Math.round(h * k) };
+/** Blur radius for a render `renderW` wide. Measured against the picture
+ * (100% = 40 px per 1920 px of width), so after the window scales the
+ * picture up or down, the blur looks exactly the same. */
+export function blurForRender(blurPct: number, renderW: number): number {
+  return (blurPx(blurPct) * renderW) / 1920;
 }
 
 /** 100% blur = 40 px. */
@@ -93,24 +95,12 @@ export function blurPx(blurPct: number): number {
 }
 
 /**
- * Renders the wallpaper once, sized to the whole screen (`screenW`×`screenH`
- * CSS px). The window then shows the part behind it, so resizing or
- * maximising never re-crops, re-scales or redraws anything. Stats describe the
- * whole picture, so the light/dark choice doesn't change as the window moves.
+ * Renders the wallpaper once, blurred, in the picture's own proportions. The
+ * window shows it with CSS `cover`, so resizing just scales this one finished
+ * image: nothing is re-cropped or redrawn, and the blur looks the same at
+ * every size. Stats describe the whole picture, so light/dark stays put.
  */
-export async function prepareWallpaper(
-  src: string | null,
-  blurPct: number,
-  screenW: number,
-  screenH: number,
-): Promise<{ url: string; stats: WallpaperStats; image: ImageData }> {
-  const size = renderSize(screenW, screenH, window.devicePixelRatio || 1);
-  const k = size.w / screenW; // canvas pixels per CSS pixel
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, size.w);
-  canvas.height = Math.max(1, size.h);
-  const ctx = canvas.getContext("2d")!;
-  const blur = blurPx(blurPct) * k;
+export async function prepareWallpaper(src: string | null, blurPct: number): Promise<{ url: string; stats: WallpaperStats; image: ImageData }> {
   let img: HTMLImageElement | null = null;
   if (src) {
     try {
@@ -119,6 +109,13 @@ export async function prepareWallpaper(
       img = null;
     }
   }
+  const blurred = blurPx(blurPct) > 0;
+  const box = img ? renderBox(img.naturalWidth, img.naturalHeight, blurred) : { w: 1920, h: 1080 };
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, box.w);
+  canvas.height = Math.max(1, box.h);
+  const ctx = canvas.getContext("2d")!;
+  const blur = blurForRender(blurPct, canvas.width);
   if (blur > 0) ctx.filter = `blur(${blur}px)`;
   if (img) {
     const r = coverRect(img.naturalWidth, img.naturalHeight, canvas.width, canvas.height, blur * 2);
