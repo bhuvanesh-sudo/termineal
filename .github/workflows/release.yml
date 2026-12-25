@@ -1,0 +1,42 @@
+# Builds the Windows installer on GitHub and attaches it to a draft release.
+# Run it from the Actions tab ("Run workflow"), or push a tag like v0.1.1.
+name: Release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+
+      - run: npm ci
+
+      - run: cargo test --workspace
+
+      - run: npx vitest run
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: --config src-tauri/tauri.bundle.json
+          tagName: v__VERSION__
+          releaseName: termineal v__VERSION__
+          releaseBody: See the README for what's new. Windows will warn that the installer isn't signed; choose More info, then Run anyway.
+          releaseDraft: true
