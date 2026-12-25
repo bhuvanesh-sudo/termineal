@@ -112,6 +112,8 @@ npm run release        # build the installer (target\release\bundle\nsis\)
 
 Use `npm run release` rather than `tauri build`: it builds the `ptx` helper first and bundles it with the app.
 
+**Without installing anything:** on GitHub, open **Actions → Release → Run workflow** (or push a tag like `v0.1.1`). It runs the tests, builds the installer on a Windows machine and attaches it to a draft release for you to publish.
+
 ## How it's put together
 
 ```
