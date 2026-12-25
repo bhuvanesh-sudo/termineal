@@ -98,7 +98,7 @@ You need Windows 10 or 11, plus:
 
 - [Rust](https://rustup.rs) (MSVC toolchain): `winget install Rustlang.Rustup`
 - Microsoft C++ Build Tools with the **Desktop development with C++** workload
-- Node.js 20 or newer
+- Node.js 22 or newer
 
 Then, in this folder:
 
